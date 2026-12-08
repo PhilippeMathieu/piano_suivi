@@ -20,3 +20,4 @@ for (const t of ['gesturestart', 'gesturechange', 'gestureend']) document.addEve
 document.addEventListener('touchmove', (e) => ((e as TouchEvent & { scale?: number }).scale ?? 1) !== 1 && e.preventDefault(), { passive: false });
 
 render(<App />, document.getElementById('app')!);
+document.getElementById('boot')?.remove();

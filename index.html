@@ -12,7 +12,17 @@
     <title>Piano · suivi</title>
   </head>
   <body>
+    <div id="boot" style="font:16px/1.5 system-ui,sans-serif;color:#11143a;padding:24px;max-width:560px;margin:0 auto">Chargement de l’appli…</div>
     <div id="app"></div>
-    <script type="module" src="/src/main.tsx"></script>
+    <script>
+      /* Si l'appli ne démarre pas, on affiche la raison au lieu d'une page blanche. */
+      (function () {
+        var show = function (m) { var b = document.getElementById('boot'); if (b) b.textContent = 'L’appli ne démarre pas : ' + m; };
+        window.addEventListener('error', function (e) { show(e.message || 'erreur inconnue'); });
+        window.addEventListener('unhandledrejection', function (e) { show(String((e.reason && e.reason.message) || e.reason)); });
+        window.setTimeout(function () { if (document.getElementById('boot')) show('un fichier de l’appli manque ou est bloqué. Recharge la page avec Ctrl+Maj+R, ou ouvre-la en navigation privée.'); }, 4000);
+      })();
+    </script>
+    <script type="module" src="/src/main.tsx" onerror="window.__bootFail('fichier introuvable, recharge la page (Ctrl+Maj+R)')"></script>
   </body>
 </html>
