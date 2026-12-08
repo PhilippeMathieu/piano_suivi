@@ -18,6 +18,17 @@ function download(name: string, text: string): void {
   window.setTimeout(() => URL.revokeObjectURL(u), 5000);
 }
 
+/** Vide le cache de l'appli et la recharge : les données (semaines, séances, notes) ne sont pas touchées. */
+async function refreshApp(): Promise<void> {
+  try {
+    for (const r of (await navigator.serviceWorker?.getRegistrations()) ?? []) await r.unregister();
+    for (const k of await caches.keys()) await caches.delete(k);
+  } catch {
+    /* on recharge quand même */
+  }
+  location.reload();
+}
+
 export function Cours() {
   const s = useApp();
   const w = curWeek(s);
@@ -274,8 +285,13 @@ export function Cours() {
           </div>
         </details>
       </div>
+      <div class="row" style="justify-content:center">
+        <button class="btn quiet small" onClick={() => void refreshApp()}>
+          Mettre à jour l’appli
+        </button>
+      </div>
       <p class="muted small" style="text-align:center">
-        Piano · suivi, version 2.0
+        Piano · suivi, version 2.1, du {__BUILD__}
       </p>
     </div>
   );
