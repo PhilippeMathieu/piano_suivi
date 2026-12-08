@@ -35,6 +35,16 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
   const [valid, setValid] = useState(false);
 
   useEffect(() => {
+    const root = document.documentElement;
+    const tc = document.querySelector('meta[name="theme-color"]');
+    root.classList.add('night');
+    tc?.setAttribute('content', '#0d1030');
+    return () => {
+      root.classList.remove('night');
+      tc?.setAttribute('content', '#edeffc');
+    };
+  }, []);
+  useEffect(() => {
     met.current.onBeat = setBeat;
     const m = met.current;
     return () => {
@@ -147,9 +157,7 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
         ‹ {ex.title}
       </button>
       <div class="head">
-        <p class="eyebrow">
-          {step.bpm} → {step.target} bpm
-        </p>
+        <p class="eyebrow">Objectif : de {step.bpm} à {step.target} bpm</p>
         <h1>{step.label}</h1>
       </div>
       {step.text.map((t) => (
@@ -160,11 +168,12 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
         <button aria-label="Moins 5" onClick={() => tempoStep(-5)}>
           −
         </button>
-        <output>{bpm}</output>
+        <output aria-live="off">{bpm}</output>
         <button aria-label="Plus 5" onClick={() => tempoStep(5)}>
           +
         </button>
       </div>
+      <p class="unit">battements par minute</p>
       <input type="range" min={30} max={160} value={bpm} aria-label="Tempo" onInput={(e) => setBpm(Number((e.target as HTMLInputElement).value))} />
       <div class="beats" aria-hidden="true">
         {[0, 1, 2, 3].map((i) => (
@@ -224,7 +233,7 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
             Une remarque (facultatif)
             <input type="text" value={note} onInput={(e) => setNote((e.target as HTMLInputElement).value)} />
           </label>
-          <button class="check" style="width:auto;border-radius:10px;padding:0 14px;height:46px;color:inherit;gap:8px;display:flex;align-items:center" aria-pressed={valid} onClick={() => setValid(!valid)}>
+          <button class="check wide" aria-pressed={valid} onClick={() => setValid(!valid)}>
             <span style={valid ? '' : 'visibility:hidden'}>✓</span> J’ai validé cette étape
           </button>
           <div class="row end">

@@ -21,8 +21,8 @@ export default defineConfig({
         scope: '/piano_suivi/',
         display: 'standalone',
         orientation: 'any',
-        background_color: '#f6f7f9',
-        theme_color: '#f6f7f9',
+        background_color: '#edeffc',
+        theme_color: '#edeffc',
         categories: ['music', 'education'],
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },

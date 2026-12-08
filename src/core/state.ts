@@ -17,9 +17,12 @@ export type App = {
 };
 
 export const DEFAULT_PROFILES: Profile[] = [
-  { id: 'p1', name: 'Moi', level: 'Piano jazz : blues, walking bass' },
-  { id: 'p2', name: 'Profil 2', level: 'Piano, plus débutant' }
+  { id: 'p1', name: 'Moi', level: 'Piano jazz : blues, walking bass' }
 ];
+
+/** Profils proposés pour le moment. Le profil 2 (p2) reviendra : ses données ne sont pas effacées. */
+const ACTIVE = ['p1'];
+const visible = (ps: Profile[]): Profile[] => ps.filter((p) => ACTIVE.includes(p.id));
 
 let S: App = { profiles: DEFAULT_PROFILES, pid: 'p1', weeks: {}, wid: '', progress: {}, notes: [], sent: {}, cfg: null, busy: false, msg: '' };
 const subs = new Set<() => void>();
@@ -63,7 +66,8 @@ function loadProfile(pid: string): Partial<App> {
 }
 
 export function init(): void {
-  const profiles = lsGet<Profile[]>('profiles', DEFAULT_PROFILES);
+  const stored = visible(lsGet<Profile[]>('profiles', DEFAULT_PROFILES));
+  const profiles = stored.length ? stored : DEFAULT_PROFILES;
   const pid = lsGet<string>('active', 'p1');
   S = { ...S, profiles, cfg: lsGet<GhConfig | null>('cfg', null), ...loadProfile(profiles.some((p) => p.id === pid) ? pid : profiles[0].id) };
   emit();
@@ -176,15 +180,17 @@ export function collectBackup(): Backup {
 
 export function restoreBackup(b: Backup): void {
   if (!b || b.app !== 'piano-suivi' || !Array.isArray(b.profiles)) throw new Error('format');
-  lsSet('profiles', b.profiles);
-  for (const p of b.profiles) {
+  const profiles = visible(b.profiles);
+  if (!profiles.length) throw new Error('format');
+  lsSet('profiles', profiles);
+  for (const p of profiles) {
     const d = b.data[p.id];
     if (!d) continue;
     lsSet('w:' + p.id, d.weeks);
     lsSet('pr:' + p.id, d.progress);
     lsSet('n:' + p.id, d.notes);
   }
-  set({ profiles: b.profiles, ...loadProfile(b.profiles.some((p) => p.id === S.pid) ? S.pid : b.profiles[0].id) });
+  set({ profiles, ...loadProfile(profiles.some((p) => p.id === S.pid) ? S.pid : profiles[0].id) });
 }
 
 export const noteKinds: NoteKind[] = ['', 'astuce', 'difficulte', 'remarque', 'question'];

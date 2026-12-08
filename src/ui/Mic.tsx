@@ -37,7 +37,11 @@ export function Mic({ exId = '', stepId = '', inline = false }: { exId?: string;
 
   return (
     <button class={'mic' + (inline ? ' inline' : '') + (live ? ' live' : '')} aria-label={live ? 'Arrêter la note vocale' : 'Enregistrer une note vocale'} onClick={() => void toggle()}>
-      {live ? '■' : '🎙'}
+      {live ? (
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" /></svg>
+      ) : (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3" /></svg>
+      )}
     </button>
   );
 }

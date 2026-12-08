@@ -44,21 +44,41 @@ export function Toast() {
   ) : null;
 }
 
+const ICONS: Record<string, string> = {
+  '': 'M3 6h18v12H3zM8 6v12M13 6v12M18 6v12',
+  notes: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
+  cours: 'M12 4v12M7 9l5-5 5 5M5 20h14'
+};
 export function Tabs({ route }: { route: string }) {
-  const items: [string, string, string][] = [
-    ['', '♩', 'Semaine'],
-    ['notes', '🎙', 'Notes'],
-    ['cours', '＋', 'Cours']
+  const items: [string, string][] = [
+    ['', 'Semaine'],
+    ['notes', 'Notes'],
+    ['cours', 'Cours']
   ];
   return (
     <nav class="tabs">
-      {items.map(([k, i, t]) => (
+      {items.map(([k, t]) => (
         <a href={'#/' + k} aria-current={route === k ? 'page' : undefined}>
-          <b>{i}</b>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d={ICONS[k]} />
+          </svg>
           {t}
         </a>
       ))}
     </nav>
+  );
+}
+
+/** Une touche blanche par étape : elle s'enfonce et jaunit quand l'étape est validée. */
+export function Keys({ done }: { done: boolean[] }) {
+  const n = done.length;
+  return (
+    <div class="keys" role="img" aria-label={`${done.filter(Boolean).length} étapes validées sur ${n}`}>
+      {done.map((d) => (
+        <span class={'key' + (d ? ' on' : '')} />
+      ))}
+      {done.map((_, i) => i < n - 1 && i % 7 !== 2 && i % 7 !== 6 && <span class="bkey" style={`left:${((i + 1) / n) * 100}%`} />)}
+    </div>
   );
 }
 
