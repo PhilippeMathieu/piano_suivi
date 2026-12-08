@@ -1,0 +1,88 @@
+// Échanges avec le dépôt privé : récupérer les semaines, déposer un cours, envoyer le travail à Claude.
+import { audioGet } from './storage';
+import { b64Of, b64OfText, dataPath, getText, listDir, putFile, safeName } from './github';
+import { extOf } from './recorder';
+import { curProfile, curProgress, curWeek, get, markSent, putWeek, selectWeek } from './state';
+import { normWeek } from './week';
+import type { GhConfig } from './types';
+
+function cfgOrThrow(): GhConfig {
+  const c = get().cfg;
+  if (!c || !c.token) throw new Error('Renseigne d’abord le jeton (onglet Cours, rubrique Connexion).');
+  return c;
+}
+
+/** Récupère les semaines nouvelles ou révisées. Ta progression n'est jamais touchée. */
+export async function pullWeeks(): Promise<number> {
+  const c = cfgOrThrow();
+  const pid = get().pid;
+  const items = (await listDir(c, dataPath(pid, 'semaines'))).filter((i) => i.type === 'file' && i.name.endsWith('.json'));
+  let n = 0;
+  for (const it of items) {
+    const txt = await getText(c, it.path);
+    if (!txt) continue;
+    try {
+      const w = normWeek(JSON.parse(txt));
+      const cur = get().weeks[w.id];
+      if (!cur || w.rev > cur.rev) {
+        putWeek(w, false);
+        n++;
+      }
+    } catch {
+      /* fichier illisible : ignoré */
+    }
+  }
+  if (n > 0) {
+    const ids = Object.keys(get().weeks).sort().reverse();
+    if (ids[0]) selectWeek(ids[0]);
+  }
+  return n;
+}
+
+export async function depositCourse(files: File[], date: string, recap: string): Promise<void> {
+  const c = cfgOrThrow();
+  const p = curProfile();
+  const folder = dataPath(p.id, 'inbox', `${date}_${Date.now().toString(36)}`);
+  const names: string[] = [];
+  for (const [i, file] of files.entries()) {
+    const name = `${i + 1}_${safeName(file.name)}`;
+    await putFile(c, `${folder}/${name}`, await b64Of(file), `Cours du ${date} (${p.name}) : ${name}`);
+    names.push(name);
+  }
+  // meta.json arrive en dernier : c'est le signal « dépôt complet » pour le traitement.
+  const meta = { date, profile: { id: p.id, name: p.name, level: p.level }, files: names, recap, sentAt: new Date().toISOString() };
+  await putFile(c, `${folder}/meta.json`, b64OfText(JSON.stringify(meta, null, 1)), `Dépôt complet du cours du ${date}`);
+}
+
+export async function pendingCourses(): Promise<string[]> {
+  const c = cfgOrThrow();
+  return (await listDir(c, dataPath(get().pid, 'inbox'))).filter((i) => i.type === 'dir').map((i) => i.name);
+}
+
+/** Envoie la progression, les notes et les enregistrements pas encore envoyés. Renvoie le nombre d'enregistrements. */
+export async function sendToClaude(): Promise<number> {
+  const c = cfgOrThrow();
+  const s = get();
+  const w = curWeek(s);
+  if (!w) throw new Error('Aucune semaine à envoyer.');
+  const p = curProfile(s);
+  const pr = curProgress(s);
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const folder = dataPath(p.id, 'envois', stamp);
+  const notes = s.notes.filter((n) => n.weekId === w.id);
+  const files: { id: string; audio: string; dur: number }[] = [
+    ...pr.attempts.filter((a) => a.rec && !s.sent[a.rec]).map((a) => ({ id: a.rec, audio: a.rec, dur: a.min * 60 })),
+    ...notes.filter((n) => n.audio && !s.sent[n.audio]).map((n) => ({ id: n.audio, audio: n.audio, dur: n.dur }))
+  ];
+  const sentIds: string[] = [];
+  for (const f of files) {
+    const blob = await audioGet(f.audio);
+    if (!blob) continue;
+    await putFile(c, `${folder}/${safeName(f.id)}.${extOf(blob.type)}`, await b64Of(blob), `Enregistrement ${f.id}`);
+    sentIds.push(f.audio);
+  }
+  const payload = { profile: { id: p.id, name: p.name, level: p.level }, week: w.id, progress: pr, notes, sentAt: new Date().toISOString() };
+  await putFile(c, `${folder}/progress.json`, b64OfText(JSON.stringify(payload, null, 1)), `Travail de la semaine ${w.id} (${p.name})`);
+  markSent(sentIds);
+  return sentIds.length;
+}

@@ -1,0 +1,242 @@
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { addAttempt, curProgress, curWeek, setDone, useApp } from '../core/state';
+import { dayStr, suggestBpm, uid } from '../core/progress';
+import { findStep } from '../core/week';
+import { Metronome } from '../core/metronome';
+import { Recorder, recSupported } from '../core/recorder';
+import { audioPut } from '../core/storage';
+import { GridView, Sheet, fmtClock, go, toast } from '../ui/kit';
+import { Mic } from '../ui/Mic';
+
+type Wake = { release: () => Promise<void> };
+
+export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
+  const s = useApp();
+  const w = curWeek(s);
+  const pr = curProgress(s);
+  const found = w ? findStep(w, stepId) : null;
+
+  const met = useRef<Metronome>(new Metronome());
+  const rec = useRef<Recorder | null>(null);
+  const recBlob = useRef<Blob | null>(null);
+  const wake = useRef<Wake | null>(null);
+  const [bpm, setBpm] = useState(() => (found ? suggestBpm(pr, found.step) : 100));
+  const [running, setRunning] = useState(false);
+  const [sec, setSec] = useState(0);
+  const [beat, setBeat] = useState(-1);
+  const [useMet, setUseMet] = useState(true);
+  const [recOn, setRecOn] = useState(false);
+  const [hasRec, setHasRec] = useState(false);
+  const [sheet, setSheet] = useState(false);
+  const [fMin, setFMin] = useState(1);
+  const [fBpm, setFBpm] = useState(bpm);
+  const [mood, setMood] = useState(0);
+  const [note, setNote] = useState('');
+  const [valid, setValid] = useState(false);
+
+  useEffect(() => {
+    met.current.onBeat = setBeat;
+    const m = met.current;
+    return () => {
+      m.onBeat = () => {};
+      m.stop();
+      rec.current?.cancel();
+      void wake.current?.release();
+    };
+  }, []);
+  useEffect(() => {
+    met.current.bpm = bpm;
+  }, [bpm]);
+  useEffect(() => {
+    if (!running) return;
+    const id = window.setInterval(() => setSec((x) => x + 1), 1000);
+    return () => window.clearInterval(id);
+  }, [running]);
+
+  if (!w || !found) {
+    return (
+      <div class="page">
+        <button class="back" onClick={() => go('/')}>
+          ‹ Semaine
+        </button>
+        <p class="muted">Étape introuvable.</p>
+      </div>
+    );
+  }
+  const { ex, step } = found;
+  const grid = ex.grid ? w.grid : null;
+
+  const keepAwake = async (): Promise<void> => {
+    try {
+      const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<Wake> } };
+      wake.current = (await nav.wakeLock?.request('screen')) ?? null;
+    } catch {
+      /* l'écran suivra le réglage de verrouillage */
+    }
+  };
+
+  const toggleRun = (): void => {
+    if (!running) {
+      setRunning(true);
+      if (useMet && !met.current.start()) toast('Son indisponible.');
+      void keepAwake();
+    } else {
+      setRunning(false);
+      met.current.stop();
+      void wake.current?.release();
+    }
+  };
+
+  const toggleRec = async (): Promise<void> => {
+    if (!recOn) {
+      try {
+        rec.current = new Recorder();
+        await rec.current.start(true);
+        recBlob.current = null;
+        setHasRec(false);
+        setRecOn(true);
+      } catch {
+        toast('Micro refusé ou indisponible.');
+      }
+    } else {
+      setRecOn(false);
+      try {
+        recBlob.current = (await rec.current!.stop()).blob;
+        setHasRec(true);
+        toast('Enregistrement gardé. Il sera joint à la séance.');
+      } catch {
+        toast('Enregistrement impossible.');
+      }
+    }
+  };
+
+  const finish = async (): Promise<void> => {
+    setRunning(false);
+    met.current.stop();
+    void wake.current?.release();
+    if (recOn) await toggleRec();
+    setFMin(Math.max(1, Math.round(sec / 60)));
+    setFBpm(bpm);
+    setValid(!!pr.done[step.id]);
+    setSheet(true);
+  };
+
+  const save = async (): Promise<void> => {
+    let recId = '';
+    if (recBlob.current) {
+      recId = uid();
+      try {
+        await audioPut(recId, recBlob.current);
+      } catch {
+        recId = '';
+        toast('Enregistrement non gardé (stockage plein ?).');
+      }
+    }
+    addAttempt({ id: uid(), ts: Date.now(), date: dayStr(), exId: ex.id, stepId: step.id, min: fMin, bpm: fBpm, mood, note: note.trim(), rec: recId });
+    if (valid) setDone(step.id, true);
+    else if (pr.done[step.id]) setDone(step.id, false);
+    go('/ex/' + ex.id);
+  };
+
+  const active = grid && beat >= 0 ? Math.floor(beat / 4) % grid.bars.length : -1;
+  const tempoStep = (d: number): void => setBpm((b) => Math.max(30, Math.min(200, b + d)));
+
+  return (
+    <div class="page">
+      <button class="back" onClick={() => go('/ex/' + ex.id)}>
+        ‹ {ex.title}
+      </button>
+      <div class="head">
+        <p class="eyebrow">
+          {step.bpm} → {step.target} bpm
+        </p>
+        <h1>{step.label}</h1>
+      </div>
+      {step.text.map((t) => (
+        <p class="muted">{t}</p>
+      ))}
+
+      <div class="tempo">
+        <button aria-label="Moins 5" onClick={() => tempoStep(-5)}>
+          −
+        </button>
+        <output>{bpm}</output>
+        <button aria-label="Plus 5" onClick={() => tempoStep(5)}>
+          +
+        </button>
+      </div>
+      <input type="range" min={30} max={160} value={bpm} aria-label="Tempo" onInput={(e) => setBpm(Number((e.target as HTMLInputElement).value))} />
+      <div class="beats" aria-hidden="true">
+        {[0, 1, 2, 3].map((i) => (
+          <i class={beat >= 0 && beat % 4 === i ? 'on' : ''} />
+        ))}
+      </div>
+
+      {grid && <GridView grid={grid} active={active} />}
+
+      <div class="chrono">{fmtClock(sec)}</div>
+      <div class="row" style="justify-content:center">
+        <button class="btn" style="min-width:150px" onClick={toggleRun}>
+          {running ? 'Pause' : sec > 0 ? 'Reprendre' : 'Démarrer'}
+        </button>
+        <button class="btn quiet" onClick={() => void finish()}>
+          Terminer
+        </button>
+      </div>
+      <div class="pills" style="justify-content:center">
+        <button class="pill" aria-pressed={useMet} onClick={() => setUseMet(!useMet)}>
+          Métronome
+        </button>
+        {recSupported() && (
+          <button class="pill" aria-pressed={recOn} onClick={() => void toggleRec()}>
+            <span class={'rec' + (recOn ? ' live' : '')}>
+              <span class="led" />
+              {recOn ? 'Arrêter' : 'Enregistrer mon jeu'}
+            </span>
+          </button>
+        )}
+        <Mic exId={ex.id} stepId={step.id} inline />
+      </div>
+      {hasRec && !recOn && <p class="muted small" style="text-align:center">Un enregistrement est prêt pour cette séance.</p>}
+
+      {sheet && (
+        <Sheet onClose={() => setSheet(false)}>
+          <h2>Séance terminée</h2>
+          <label>
+            Minutes travaillées
+            <input type="number" inputMode="numeric" min={1} max={120} value={fMin} onInput={(e) => setFMin(Number((e.target as HTMLInputElement).value))} />
+          </label>
+          <label>
+            Tempo atteint sans faute (bpm)
+            <input type="number" inputMode="numeric" min={30} max={220} value={fBpm} onInput={(e) => setFBpm(Number((e.target as HTMLInputElement).value))} />
+          </label>
+          <label>
+            Ressenti
+            <div class="moods">
+              {['😖', '😕', '🙂', '😀', '🤩'].map((m, i) => (
+                <button aria-pressed={mood === i + 1} aria-label={`Ressenti ${i + 1} sur 5`} onClick={() => setMood(i + 1)}>
+                  {m}
+                </button>
+              ))}
+            </div>
+          </label>
+          <label>
+            Une remarque (facultatif)
+            <input type="text" value={note} onInput={(e) => setNote((e.target as HTMLInputElement).value)} />
+          </label>
+          <button class="check" style="width:auto;border-radius:10px;padding:0 14px;height:46px;color:inherit;gap:8px;display:flex;align-items:center" aria-pressed={valid} onClick={() => setValid(!valid)}>
+            <span style={valid ? '' : 'visibility:hidden'}>✓</span> J’ai validé cette étape
+          </button>
+          <div class="row end">
+            <button class="btn quiet" onClick={() => setSheet(false)}>
+              Annuler
+            </button>
+            <button class="btn" onClick={() => void save()}>
+              Enregistrer
+            </button>
+          </div>
+        </Sheet>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,51 @@
+export type Profile = { id: string; name: string; level: string };
+
+/** Une étape d'un exercice : un tempo de départ, un tempo à atteindre, validée à la main. */
+export type Step = { id: string; label: string; text: string[]; bpm: number; target: number };
+export type Exercise = { id: string; title: string; tag: string; intro: string[]; steps: Step[]; grid: boolean };
+export type Grid = { name: string; bars: string[]; degs: string[] };
+
+/** Le contenu d'une semaine : écrit par Claude après le cours, jamais modifié par l'appli. */
+export type Week = {
+  id: string;
+  rev: number;
+  date: string;
+  title: string;
+  recap: string;
+  doubts: string[];
+  bpmDefault: number;
+  grid: Grid | null;
+  exercises: Exercise[];
+};
+
+/** Une séance de travail sur une étape. `rec` : identifiant de l'enregistrement du jeu (IndexedDB). */
+export type Attempt = {
+  id: string;
+  ts: number;
+  date: string;
+  exId: string;
+  stepId: string;
+  min: number;
+  bpm: number;
+  mood: number;
+  note: string;
+  rec: string;
+};
+
+/** Ce qui est à toi : étapes validées, séances, questions. Séparé du contenu de la semaine. */
+export type Progress = { done: Record<string, number>; attempts: Attempt[]; questions: string };
+
+export type NoteKind = '' | 'astuce' | 'difficulte' | 'remarque' | 'question';
+export type VoiceNote = {
+  id: string;
+  ts: number;
+  weekId: string;
+  exId: string;
+  stepId: string;
+  kind: NoteKind;
+  text: string;
+  audio: string;
+  dur: number;
+};
+
+export type GhConfig = { token: string; owner: string; repo: string };

@@ -1,0 +1,148 @@
+import { useState } from 'preact/hooks';
+import { curProgress, curWeek, selectWeek, switchProfile, useApp, putWeek, weekIds } from '../core/state';
+import { dayStr, minutesOn, stepCounts } from '../core/progress';
+import { SEED_WEEK } from '../core/seed';
+import { pullWeeks } from '../core/sync';
+import { go, toast } from '../ui/kit';
+import { Mic } from '../ui/Mic';
+
+const GOAL_MIN = 15;
+const GOAL_MAX = 20;
+
+export function Home() {
+  const s = useApp();
+  const w = curWeek(s);
+  const pr = curProgress(s);
+  const [busy, setBusy] = useState(false);
+  const today = dayStr();
+  const min = Object.values(s.progress).reduce((t, p) => t + minutesOn(p, today), 0);
+
+  const pull = async (): Promise<void> => {
+    setBusy(true);
+    try {
+      const n = await pullWeeks();
+      toast(n ? `${n} semaine(s) récupérée(s).` : 'Rien de nouveau.');
+    } catch (e) {
+      toast((e as Error).message);
+    }
+    setBusy(false);
+  };
+
+  const profiles = (
+    <div class="pills">
+      {s.profiles.map((p) => (
+        <button class="pill" aria-pressed={p.id === s.pid} onClick={() => switchProfile(p.id)}>
+          {p.name}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (!w) {
+    return (
+      <div class="page">
+        {profiles}
+        <div class="head">
+          <p class="eyebrow">Piano · suivi</p>
+          <h1>Pas encore de semaine</h1>
+        </div>
+        <div class="card">
+          <p class="muted">Dépose le cours de la semaine (onglet Cours) : tu retrouves ici tes exercices, étape par étape.</p>
+          {s.cfg && (
+            <button class="btn" disabled={busy} onClick={() => void pull()}>
+              Récupérer mes semaines
+            </button>
+          )}
+          <button class={s.cfg ? 'btn quiet' : 'btn'} onClick={() => go('/cours')}>
+            Déposer un cours
+          </button>
+          {s.pid === 'p1' && (
+            <button class="btn quiet" onClick={() => putWeek(SEED_WEEK, true)}>
+              Charger la semaine d’exemple (8 déc.)
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  const ids = weekIds(s);
+  return (
+    <div class="page">
+      {profiles}
+      <div class="head">
+        <p class="eyebrow">Cours du {new Date(w.date + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</p>
+        <h1>{w.title}</h1>
+      </div>
+
+      <div class="meter">
+        <div class="row" style="justify-content:space-between">
+          <span>Aujourd’hui</span>
+          <span class="muted">
+            {min} min · objectif {GOAL_MIN} à {GOAL_MAX}
+          </span>
+        </div>
+        <div class="bar" aria-hidden="true">
+          <i style={`width:${Math.min(100, (min / GOAL_MAX) * 100)}%`} />
+          <b style={`left:${(GOAL_MIN / GOAL_MAX) * 100}%`} />
+        </div>
+      </div>
+
+      <div class="list">
+        {w.exercises.map((ex) => {
+          const c = stepCounts(ex, pr);
+          return (
+            <button class="row-item" onClick={() => go('/ex/' + ex.id)}>
+              <div class="grow">
+                <div class="t">{ex.title}</div>
+                <div class="muted small">
+                  {ex.tag ? ex.tag + ' · ' : ''}
+                  {c.done}/{c.total} étapes
+                </div>
+                <div class="dots" aria-hidden="true">
+                  {ex.steps.map((st) => (
+                    <span class={'dot' + (pr.done[st.id] ? ' on' : '')} />
+                  ))}
+                </div>
+              </div>
+              <span class="chev">›</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {(w.doubts.length > 0 || w.recap) && (
+        <div class="card">
+          {w.doubts.length > 0 && (
+            <details>
+              <summary>À confirmer avec le prof</summary>
+              <ul class="plain">
+                {w.doubts.map((d) => (
+                  <li>{d}</li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {w.recap && (
+            <details>
+              <summary>Récap du cours</summary>
+              <p class="muted">{w.recap}</p>
+            </details>
+          )}
+        </div>
+      )}
+
+      {ids.length > 1 && (
+        <label>
+          Autre semaine
+          <select value={s.wid} onChange={(e) => selectWeek((e.target as HTMLSelectElement).value)}>
+            {ids.map((id) => (
+              <option value={id}>{s.weeks[id].title + ' · ' + id}</option>
+            ))}
+          </select>
+        </label>
+      )}
+      <Mic />
+    </div>
+  );
+}
