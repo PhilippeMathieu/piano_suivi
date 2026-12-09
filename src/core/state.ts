@@ -193,4 +193,4 @@ export function restoreBackup(b: Backup): void {
   set({ profiles, ...loadProfile(profiles.some((p) => p.id === S.pid) ? S.pid : profiles[0].id) });
 }
 
-export const noteKinds: NoteKind[] = ['', 'astuce', 'difficulte', 'remarque', 'question'];
+export const noteKinds: NoteKind[] = ['', 'astuce', 'difficulte', 'remarque', 'question', 'appli'];

@@ -11,7 +11,8 @@ const FILTERS: { k: NoteKind | 'all'; t: string }[] = [
   { k: 'astuce', t: 'Astuces' },
   { k: 'difficulte', t: 'Difficultés' },
   { k: 'remarque', t: 'Remarques' },
-  { k: 'question', t: 'Questions' }
+  { k: 'question', t: 'Questions' },
+  { k: 'appli', t: 'Idées appli' }
 ];
 
 export function Notes() {

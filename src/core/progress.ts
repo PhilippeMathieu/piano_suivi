@@ -27,7 +27,8 @@ export const KIND_LABEL: Record<string, string> = {
   astuce: 'Astuce',
   difficulte: 'Difficulté',
   remarque: 'Remarque',
-  question: 'Question pour le prof'
+  question: 'Question pour le prof',
+  appli: 'Idée pour l’appli'
 };
 
 export function bilanText(w: Week, p: Progress, notes: VoiceNote[]): string {

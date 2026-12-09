@@ -291,7 +291,7 @@ export function Cours() {
         </button>
       </div>
       <p class="muted small" style="text-align:center">
-        Piano · suivi, version 2.1, du {__BUILD__}
+        Piano · suivi, version 2.2, du {__BUILD__}
       </p>
     </div>
   );

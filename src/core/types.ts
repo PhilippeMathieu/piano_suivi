@@ -35,7 +35,7 @@ export type Attempt = {
 /** Ce qui est à toi : étapes validées, séances, questions. Séparé du contenu de la semaine. */
 export type Progress = { done: Record<string, number>; attempts: Attempt[]; questions: string };
 
-export type NoteKind = '' | 'astuce' | 'difficulte' | 'remarque' | 'question';
+export type NoteKind = '' | 'astuce' | 'difficulte' | 'remarque' | 'question' | 'appli';
 export type VoiceNote = {
   id: string;
   ts: number;
