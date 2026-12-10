@@ -10,6 +10,8 @@ import { Mic } from '../ui/Mic';
 
 type Wake = { release: () => Promise<void> };
 
+const COUNT_IN = 4;
+
 export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
   const s = useApp();
   const w = curWeek(s);
@@ -23,7 +25,10 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
   const [bpm, setBpm] = useState(() => (found ? suggestBpm(pr, found.step) : 100));
   const [running, setRunning] = useState(false);
   const [sec, setSec] = useState(0);
-  const [beat, setBeat] = useState(-1);
+  const [raw, setRaw] = useState(-1);
+  /* 4 temps de décompte avant la grille : la mesure 1 commence au 5ᵉ clic */
+  const counting = raw >= 0 && raw < COUNT_IN;
+  const beat = raw >= COUNT_IN ? raw - COUNT_IN : -1;
   const [useMet, setUseMet] = useState(true);
   const [recOn, setRecOn] = useState(false);
   const [hasRec, setHasRec] = useState(false);
@@ -45,7 +50,7 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
     };
   }, []);
   useEffect(() => {
-    met.current.onBeat = setBeat;
+    met.current.onBeat = setRaw;
     const m = met.current;
     return () => {
       m.onBeat = () => {};
@@ -173,11 +178,11 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
           +
         </button>
       </div>
-      <p class="unit">battements par minute</p>
+      <p class="unit">{counting ? `Décompte : ${raw + 1}` : 'battements par minute'}</p>
       <input type="range" min={30} max={160} value={bpm} aria-label="Tempo" onInput={(e) => setBpm(Number((e.target as HTMLInputElement).value))} />
       <div class="beats" aria-hidden="true">
         {[0, 1, 2, 3].map((i) => (
-          <i class={beat >= 0 && beat % 4 === i ? 'on' : ''} />
+          <i class={raw >= 0 && raw % 4 === i ? 'on' : ''} />
         ))}
       </div>
 
