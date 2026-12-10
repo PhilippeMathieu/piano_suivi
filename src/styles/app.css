@@ -148,6 +148,16 @@ input[type='range'] { width: 100%; accent-color: var(--accent); height: 32px; }
 .rec.live .led { animation: pulse 1s infinite; }
 @keyframes pulse { 50% { opacity: 0.25; } }
 
+/* Boucle de mesures */
+.gbar.out { opacity: 0.32; }
+.loop { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; font-family: var(--ui); font-weight: 600; color: var(--muted); }
+.stepper { display: inline-flex; align-items: center; gap: 4px; background: var(--card); border-radius: 999px; padding: 4px; }
+.stepper button { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--soft); color: var(--fg); font-size: 22px; font-weight: 600; }
+.stepper b { min-width: 30px; text-align: center; font-family: var(--display); font-weight: 800; font-size: 20px; color: var(--fg); }
+.md { display: flex; flex-direction: column; gap: 8px; }
+.md p, .md li { font-size: 16px; color: var(--muted); }
+h3 { font-family: var(--display); font-weight: 700; font-size: 18px; margin-top: 6px; }
+
 /* Micro flottant */
 .mic { position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); width: 60px; height: 60px; border-radius: 50%; border: 0; background: var(--coral); color: var(--night); display: grid; place-items: center; z-index: 8; }
 .mic svg { width: 26px; height: 26px; }

@@ -5,6 +5,7 @@ import { findStep } from '../core/week';
 import { Metronome } from '../core/metronome';
 import { Recorder, recSupported } from '../core/recorder';
 import { audioPut } from '../core/storage';
+import { sendToClaude } from '../core/sync';
 import { GridView, Sheet, fmtClock, go, toast } from '../ui/kit';
 import { Mic } from '../ui/Mic';
 
@@ -33,6 +34,9 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
   const [recOn, setRecOn] = useState(false);
   const [hasRec, setHasRec] = useState(false);
   const [sheet, setSheet] = useState(false);
+  const [done, setDone2] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [loop, setLoop] = useState<[number, number] | null>(null);
   const [fMin, setFMin] = useState(1);
   const [fBpm, setFBpm] = useState(bpm);
   const [mood, setMood] = useState(0);
@@ -150,10 +154,31 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
     addAttempt({ id: uid(), ts: Date.now(), date: dayStr(), exId: ex.id, stepId: step.id, min: fMin, bpm: fBpm, mood, note: note.trim(), rec: recId });
     if (valid) setDone(step.id, true);
     else if (pr.done[step.id]) setDone(step.id, false);
-    go('/ex/' + ex.id);
+    if (s.cfg?.token) setDone2(true);
+    else go('/ex/' + ex.id);
   };
 
-  const active = grid && beat >= 0 ? Math.floor(beat / 4) % grid.bars.length : -1;
+  const sendNow = async (): Promise<void> => {
+    setSending(true);
+    try {
+      const n = await sendToClaude();
+      toast(n ? `Envoyé à Claude, avec ${n} enregistrement(s).` : 'Envoyé à Claude.');
+      go('/ex/' + ex.id);
+    } catch (e) {
+      toast((e as Error).message);
+      setSending(false);
+    }
+  };
+
+  /* Boucle : la grille et le décompte tournent sur les mesures choisies seulement */
+  const nb = grid?.bars.length ?? 0;
+  const lo: [number, number] = loop ?? [1, Math.max(1, nb)];
+  const active = grid && beat >= 0 ? lo[0] - 1 + (Math.floor(beat / 4) % (lo[1] - lo[0] + 1)) : -1;
+  const moveLoop = (i: 0 | 1, d: number): void =>
+    setLoop((l) => {
+      const [a, b] = l ?? [1, nb];
+      return i === 0 ? [Math.max(1, Math.min(b, a + d)), b] : [a, Math.min(nb, Math.max(a, b + d))];
+    });
   const tempoStep = (d: number): void => setBpm((b) => Math.max(30, Math.min(200, b + d)));
 
   return (
@@ -186,7 +211,29 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
         ))}
       </div>
 
-      {grid && <GridView grid={grid} active={active} />}
+      {grid && <GridView grid={grid} active={active} range={loop ?? undefined} />}
+      {grid && (
+        <div class="loop">
+          <button class="pill" aria-pressed={!!loop} onClick={() => setLoop(loop ? null : [1, nb])}>
+            Boucle
+          </button>
+          {loop && (
+            <>
+              <span class="stepper" role="group" aria-label="Première mesure">
+                <button aria-label="Une mesure plus tôt" onClick={() => moveLoop(0, -1)}>−</button>
+                <b>{loop[0]}</b>
+                <button aria-label="Une mesure plus tard" onClick={() => moveLoop(0, 1)}>+</button>
+              </span>
+              <span>à</span>
+              <span class="stepper" role="group" aria-label="Dernière mesure">
+                <button aria-label="Une mesure plus tôt" onClick={() => moveLoop(1, -1)}>−</button>
+                <b>{loop[1]}</b>
+                <button aria-label="Une mesure plus tard" onClick={() => moveLoop(1, 1)}>+</button>
+              </span>
+            </>
+          )}
+        </div>
+      )}
 
       <div class="chrono">{fmtClock(sec)}</div>
       <div class="row" style="justify-content:center">
@@ -214,7 +261,22 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
       {hasRec && !recOn && <p class="muted small" style="text-align:center">Un enregistrement est prêt pour cette séance.</p>}
 
       {sheet && (
-        <Sheet onClose={() => setSheet(false)}>
+        <Sheet onClose={() => (done ? go('/ex/' + ex.id) : setSheet(false))}>
+          {done ? (
+            <>
+              <h2>Séance enregistrée</h2>
+              <p class="muted">Envoie-la à Claude pour avoir des conseils{hasRec ? ' sur ton enregistrement' : ''}.</p>
+              <div class="row end">
+                <button class="btn quiet" onClick={() => go('/ex/' + ex.id)}>
+                  Plus tard
+                </button>
+                <button class="btn" disabled={sending} onClick={() => void sendNow()}>
+                  {sending ? 'Envoi…' : 'Envoyer à Claude'}
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
           <h2>Séance terminée</h2>
           <label>
             Minutes travaillées
@@ -249,6 +311,8 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
               Enregistrer
             </button>
           </div>
+            </>
+          )}
         </Sheet>
       )}
     </div>

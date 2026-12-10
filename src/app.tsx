@@ -1,11 +1,12 @@
 import { useEffect } from 'preact/hooks';
 import { init } from './core/state';
+import { autoSync } from './core/sync';
 import { Home } from './screens/Home';
 import { Exercise } from './screens/Exercise';
 import { Seance } from './screens/Seance';
 import { Notes } from './screens/Notes';
 import { Cours } from './screens/Cours';
-import { Tabs, Toast, useRoute } from './ui/kit';
+import { Tabs, Toast, toast, useRoute } from './ui/kit';
 
 export function App() {
   const r = useRoute();
@@ -16,6 +17,17 @@ export function App() {
     } catch {
       /* facultatif */
     }
+    const sync = (): void =>
+      void autoSync().then((r) => {
+        if (r.weeks) toast('Nouvelle semaine récupérée.');
+        else if (r.conseils) toast('Nouveaux conseils de Claude.');
+      });
+    sync();
+    const onVis = (): void => {
+      if (!document.hidden) sync();
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
   const [a, b, c] = r;
   const tab = a === 'notes' ? 'notes' : a === 'cours' ? 'cours' : '';

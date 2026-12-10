@@ -2,9 +2,9 @@
 import { audioGet } from './storage';
 import { b64Of, b64OfText, dataPath, getText, listDir, putFile, safeName } from './github';
 import { extOf } from './recorder';
-import { curProfile, curProgress, curWeek, get, markSent, putWeek, selectWeek } from './state';
+import { curProfile, curProgress, curWeek, get, markSent, putWeek, selectWeek, setConseils } from './state';
 import { normWeek } from './week';
-import type { GhConfig } from './types';
+import type { Conseil, GhConfig } from './types';
 
 function cfgOrThrow(): GhConfig {
   const c = get().cfg;
@@ -37,6 +37,48 @@ export async function pullWeeks(): Promise<number> {
     if (ids[0]) selectWeek(ids[0]);
   }
   return n;
+}
+
+/** Récupère les conseils écrits par Claude (les 8 plus récents). */
+export async function pullConseils(): Promise<number> {
+  const c = cfgOrThrow();
+  const items = (await listDir(c, dataPath(get().pid, 'conseils')))
+    .filter((i) => i.type === 'file' && i.name.endsWith('.md'))
+    .sort((a, b) => b.name.localeCompare(a.name))
+    .slice(0, 8);
+  const have = new Map(get().conseils.map((x) => [x.name, x]));
+  const out: Conseil[] = [];
+  let n = 0;
+  for (const it of items) {
+    const old = have.get(it.name);
+    if (old) {
+      out.push(old);
+      continue;
+    }
+    const t = await getText(c, it.path);
+    if (t) {
+      out.push({ name: it.name, text: t });
+      n++;
+    }
+  }
+  if (n) setConseils(out);
+  return n;
+}
+
+let lastAuto = 0;
+/** À l'ouverture et au retour dans l'appli : semaines et conseils, en silence (au plus une fois toutes les 2 min). */
+export async function autoSync(): Promise<{ weeks: number; conseils: number }> {
+  const s = get();
+  const r = { weeks: 0, conseils: 0 };
+  if (!s.cfg?.token || !navigator.onLine || s.busy || Date.now() - lastAuto < 120000) return r;
+  lastAuto = Date.now();
+  try {
+    r.weeks = await pullWeeks();
+    r.conseils = await pullConseils();
+  } catch {
+    /* pas de réseau ou jeton expiré : on réessaiera plus tard */
+  }
+  return r;
 }
 
 export async function depositCourse(files: File[], date: string, recap: string): Promise<void> {

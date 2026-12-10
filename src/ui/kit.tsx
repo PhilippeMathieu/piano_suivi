@@ -82,11 +82,11 @@ export function Keys({ done }: { done: boolean[] }) {
   );
 }
 
-export function GridView({ grid, active }: { grid: Grid; active: number }) {
+export function GridView({ grid, active, range }: { grid: Grid; active: number; range?: [number, number] }) {
   return (
     <div class="grid">
       {grid.bars.map((c, i) => (
-        <div class={'gbar' + (i === active ? ' on' : '')}>
+        <div class={'gbar' + (i === active ? ' on' : '') + (range && (i + 1 < range[0] || i + 1 > range[1]) ? ' out' : '')}>
           <div class="n">{i + 1}</div>
           <div class="c">{c}</div>
           <div class="d">{grid.degs[i] ?? ''}</div>
@@ -94,6 +94,30 @@ export function GridView({ grid, active }: { grid: Grid; active: number }) {
       ))}
     </div>
   );
+}
+
+/** Texte de conseils (markdown simple : titres, listes à tirets, paragraphes). */
+export function Md({ text }: { text: string }) {
+  const out: ComponentChildren[] = [];
+  let list: string[] = [];
+  const clean = (t: string): string => t.replace(/[*`]/g, '');
+  const flush = (): void => {
+    if (list.length) out.push(<ul class="plain">{list.map((x) => <li>{x}</li>)}</ul>);
+    list = [];
+  };
+  for (const raw of text.split('\n')) {
+    const l = raw.trim();
+    if (!l) flush();
+    else if (l.startsWith('- ')) list.push(clean(l.slice(2)));
+    else {
+      flush();
+      if (l.startsWith('## ')) out.push(<h3>{clean(l.slice(3))}</h3>);
+      else if (l.startsWith('# ')) continue;
+      else out.push(<p>{clean(l)}</p>);
+    }
+  }
+  flush();
+  return <div class="md">{out}</div>;
 }
 
 export function Sheet({ children, onClose }: { children: ComponentChildren; onClose: () => void }) {

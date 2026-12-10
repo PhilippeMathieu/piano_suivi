@@ -35,6 +35,9 @@ export type Attempt = {
 /** Ce qui est à toi : étapes validées, séances, questions. Séparé du contenu de la semaine. */
 export type Progress = { done: Record<string, number>; attempts: Attempt[]; questions: string };
 
+/** Réponse de Claude à un envoi : fichier .md du dépôt de données. */
+export type Conseil = { name: string; text: string };
+
 export type NoteKind = '' | 'astuce' | 'difficulte' | 'remarque' | 'question' | 'appli';
 export type VoiceNote = {
   id: string;

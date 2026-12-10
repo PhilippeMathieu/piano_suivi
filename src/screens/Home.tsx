@@ -2,7 +2,7 @@ import { useState } from 'preact/hooks';
 import { curProgress, curWeek, selectWeek, switchProfile, useApp, putWeek, weekIds } from '../core/state';
 import { dayStr, minutesOn, stepCounts } from '../core/progress';
 import { SEED_WEEK } from '../core/seed';
-import { pullWeeks } from '../core/sync';
+import { pullConseils, pullWeeks } from '../core/sync';
 import { Keys, go, toast } from '../ui/kit';
 import { Mic } from '../ui/Mic';
 
@@ -21,7 +21,8 @@ export function Home() {
     setBusy(true);
     try {
       const n = await pullWeeks();
-      toast(n ? `${n} semaine(s) récupérée(s).` : 'Rien de nouveau.');
+      const c = await pullConseils();
+      toast(n || c ? `${n} semaine(s) et ${c} conseil(s) récupéré(s).` : 'Rien de nouveau.');
     } catch (e) {
       toast((e as Error).message);
     }
@@ -83,6 +84,19 @@ export function Home() {
           <b>{nDone}</b> étape{nDone > 1 ? 's' : ''} validée{nDone > 1 ? 's' : ''} sur {allSteps.length}
         </p>
       </div>
+
+      {s.conseils[0] && s.conseils[0].name !== s.cseen && (
+        <div class="list">
+          <button class="row-item c3" onClick={() => go('/cours')}>
+            <span class="badge">!</span>
+            <div class="grow">
+              <div class="t">Nouveaux conseils</div>
+              <div class="muted small">Claude a répondu à ton dernier envoi.</div>
+            </div>
+            <span class="chev">›</span>
+          </button>
+        </div>
+      )}
 
       <div class="today">
         <div class="big">

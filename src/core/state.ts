@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'preact/hooks';
 import { audioDel, audioForget, lsGet, lsSet } from './storage';
 import { emptyProgress } from './progress';
-import type { Attempt, GhConfig, NoteKind, Profile, Progress, VoiceNote, Week } from './types';
+import type { Attempt, Conseil, GhConfig, NoteKind, Profile, Progress, VoiceNote, Week } from './types';
 
 export type App = {
   profiles: Profile[];
@@ -11,6 +11,8 @@ export type App = {
   progress: Record<string, Progress>;
   notes: VoiceNote[];
   sent: Record<string, 1>;
+  conseils: Conseil[];
+  cseen: string;
   cfg: GhConfig | null;
   busy: boolean;
   msg: string;
@@ -24,7 +26,7 @@ export const DEFAULT_PROFILES: Profile[] = [
 const ACTIVE = ['p1'];
 const visible = (ps: Profile[]): Profile[] => ps.filter((p) => ACTIVE.includes(p.id));
 
-let S: App = { profiles: DEFAULT_PROFILES, pid: 'p1', weeks: {}, wid: '', progress: {}, notes: [], sent: {}, cfg: null, busy: false, msg: '' };
+let S: App = { profiles: DEFAULT_PROFILES, pid: 'p1', weeks: {}, wid: '', progress: {}, notes: [], sent: {}, conseils: [], cseen: '', cfg: null, busy: false, msg: '' };
 const subs = new Set<() => void>();
 const emit = (): void => subs.forEach((f) => f());
 
@@ -61,7 +63,9 @@ function loadProfile(pid: string): Partial<App> {
     wid: weeks[saved] ? saved : ids[0] ?? '',
     progress: lsGet<Record<string, Progress>>('pr:' + pid, {}),
     notes: lsGet<VoiceNote[]>('n:' + pid, []),
-    sent: lsGet<Record<string, 1>>('sent:' + pid, {})
+    sent: lsGet<Record<string, 1>>('sent:' + pid, {}),
+    conseils: lsGet<Conseil[]>('c:' + pid, []),
+    cseen: lsGet<string>('cs:' + pid, '')
   };
 }
 
@@ -151,6 +155,20 @@ export async function removeNote(id: string): Promise<void> {
     } catch {
       /* déjà absent */
     }
+  }
+}
+
+export function setConseils(list: Conseil[]): void {
+  lsSet('c:' + S.pid, list);
+  set({ conseils: list });
+}
+
+/** Les conseils affichés à l'écran sont marqués comme lus. */
+export function seeConseils(): void {
+  const last = S.conseils[0]?.name ?? '';
+  if (last && last !== S.cseen) {
+    lsSet('cs:' + S.pid, last);
+    set({ cseen: last });
   }
 }
 

@@ -1,11 +1,11 @@
-import { useState } from 'preact/hooks';
-import { collectBackup, curProfile, curProgress, curWeek, restoreBackup, saveCfg, saveProfile, setQuestions, status, useApp } from '../core/state';
+import { useEffect, useState } from 'preact/hooks';
+import { collectBackup, curProfile, curProgress, curWeek, restoreBackup, saveCfg, saveProfile, seeConseils, setQuestions, status, useApp } from '../core/state';
 import type { Backup } from '../core/state';
 import { bilanText, dayStr } from '../core/progress';
 import { ghTest } from '../core/github';
-import { depositCourse, pendingCourses, pullWeeks, sendToClaude } from '../core/sync';
+import { depositCourse, pendingCourses, pullConseils, pullWeeks, sendToClaude } from '../core/sync';
 import { lsGet, lsSet } from '../core/storage';
-import { toast } from '../ui/kit';
+import { Md, toast } from '../ui/kit';
 
 function download(name: string, text: string): void {
   const u = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
@@ -31,6 +31,9 @@ async function refreshApp(): Promise<void> {
 
 export function Cours() {
   const s = useApp();
+  useEffect(() => {
+    seeConseils();
+  }, [s.conseils.length]);
   const w = curWeek(s);
   const pr = curProgress(s);
   const p = curProfile(s);
@@ -116,11 +119,12 @@ export function Cours() {
             onClick={() =>
               void run('Récupération', async () => {
                 const n = await pullWeeks();
-                return n ? `${n} semaine(s) récupérée(s).` : 'Rien de nouveau.';
+                const c = await pullConseils();
+                return n || c ? `${n} semaine(s) et ${c} conseil(s) récupéré(s).` : 'Rien de nouveau.';
               })
             }
           >
-            Récupérer les semaines
+            Récupérer semaines et conseils
           </button>
         </div>
         {pending && pending.length > 0 && (
@@ -131,6 +135,18 @@ export function Cours() {
           </ul>
         )}
       </div>
+
+      {s.conseils.length > 0 && (
+        <div class="card">
+          <h2>Conseils de Claude</h2>
+          {s.conseils.map((c, i) => (
+            <details open={i === 0}>
+              <summary>{c.text.split('\n')[0].replace(/^#+\s*/, '') || c.name}</summary>
+              <Md text={c.text} />
+            </details>
+          ))}
+        </div>
+      )}
 
       {w && (
         <div class="card">
@@ -291,7 +307,7 @@ export function Cours() {
         </button>
       </div>
       <p class="muted small" style="text-align:center">
-        Piano · suivi, version 2.3, du {__BUILD__}
+        Piano · suivi, version 2.4, du {__BUILD__}
       </p>
     </div>
   );
