@@ -74,6 +74,15 @@ export function Home() {
   return (
     <div class="page">
       {profiles}
+      {ids.length > 1 && (
+        <div class="weeks" role="tablist" aria-label="Semaines">
+          {ids.map((id) => (
+            <button class="wk" role="tab" aria-selected={id === s.wid} onClick={() => selectWeek(id)}>
+              {new Date(s.weeks[id].date + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}
+            </button>
+          ))}
+        </div>
+      )}
       <div class="hero">
         <div>
           <p class="eyebrow">Cours du {new Date(w.date + 'T12:00:00').toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</p>
@@ -154,16 +163,6 @@ export function Home() {
         </div>
       )}
 
-      {ids.length > 1 && (
-        <label>
-          Autre semaine
-          <select value={s.wid} onChange={(e) => selectWeek((e.target as HTMLSelectElement).value)}>
-            {ids.map((id) => (
-              <option value={id}>{s.weeks[id].title + ' · ' + id}</option>
-            ))}
-          </select>
-        </label>
-      )}
       <Mic />
     </div>
   );

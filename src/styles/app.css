@@ -101,6 +101,12 @@ h2 { font-family: var(--display); font-weight: 750; font-size: 24px; letter-spac
 .key.on { background: var(--hl); transform: translateY(3px); }
 .bkey { position: absolute; top: 0; width: 5.2%; height: 46px; background: var(--night); border-radius: 0 0 4px 4px; transform: translateX(-50%); }
 
+/* Une semaine = un onglet */
+.weeks { display: flex; gap: 8px; overflow-x: auto; margin: 0 -18px; padding: 2px 18px; scrollbar-width: none; }
+.weeks::-webkit-scrollbar { display: none; }
+.wk { flex: none; min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px; background: var(--card); color: var(--muted); font-size: 16px; font-weight: 700; }
+.wk[aria-selected='true'] { background: var(--night); color: #fff; }
+
 /* Jour */
 .today { background: var(--card); border-radius: 22px; padding: 16px 20px 18px; display: flex; flex-direction: column; gap: 10px; }
 .today .big { display: flex; align-items: baseline; gap: 8px; font-family: var(--ui); }
