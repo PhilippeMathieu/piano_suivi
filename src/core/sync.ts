@@ -1,8 +1,8 @@
 // Échanges avec le dépôt privé : récupérer les semaines, déposer un cours, envoyer le travail à Claude.
 import { audioGet } from './storage';
-import { b64Of, b64OfText, dataPath, getText, listDir, putFile, safeName } from './github';
+import { CHUNK, b64Of, b64OfText, dataPath, getText, listDir, partName, putFile, safeName } from './github';
 import { extOf } from './recorder';
-import { curProfile, curProgress, curWeek, get, markSent, putWeek, selectWeek, setConseils } from './state';
+import { curProfile, curProgress, curWeek, get, markSent, putWeek, selectWeek, setConseils, status } from './state';
 import { normWeek } from './week';
 import type { Conseil, GhConfig } from './types';
 
@@ -86,13 +86,22 @@ export async function depositCourse(files: File[], date: string, recap: string):
   const p = curProfile();
   const folder = dataPath(p.id, 'inbox', `${date}_${Date.now().toString(36)}`);
   const names: string[] = [];
+  const parts: Record<string, number> = {};
+  const total = files.reduce((t, f) => t + Math.max(1, Math.ceil(f.size / CHUNK)), 0);
+  let sent = 0;
   for (const [i, file] of files.entries()) {
     const name = `${i + 1}_${safeName(file.name)}`;
-    await putFile(c, `${folder}/${name}`, await b64Of(file), `Cours du ${date} (${p.name}) : ${name}`);
+    const n = Math.max(1, Math.ceil(file.size / CHUNK));
+    for (let j = 0; j < n; j++) {
+      status(true, `Envoi ${++sent}/${total} (${Math.round((100 * (sent - 1)) / total)} %)…`);
+      const blob = n === 1 ? file : file.slice(j * CHUNK, (j + 1) * CHUNK);
+      await putFile(c, `${folder}/${n === 1 ? name : partName(name, j)}`, await b64Of(blob), `Cours du ${date} (${p.name}) : ${name}${n > 1 ? ` ${j + 1}/${n}` : ''}`);
+    }
+    if (n > 1) parts[name] = n;
     names.push(name);
   }
   // meta.json arrive en dernier : c'est le signal « dépôt complet » pour le traitement.
-  const meta = { date, profile: { id: p.id, name: p.name, level: p.level }, files: names, recap, sentAt: new Date().toISOString() };
+  const meta = { date, profile: { id: p.id, name: p.name, level: p.level }, files: names, parts, recap, sentAt: new Date().toISOString() };
   await putFile(c, `${folder}/meta.json`, b64OfText(JSON.stringify(meta, null, 1)), `Dépôt complet du cours du ${date}`);
 }
 
