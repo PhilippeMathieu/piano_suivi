@@ -78,8 +78,10 @@ export function Cours() {
         </label>
         <label>
           Fichiers audio
-          <input type="file" accept="audio/*,video/mp4" multiple onChange={(e) => setFiles(Array.from((e.target as HTMLInputElement).files ?? []))} />
+          <input type="file" multiple onChange={(e) => setFiles(Array.from((e.target as HTMLInputElement).files ?? []))} />
         </label>
+        {files.length > 0 && <p class="small">{files.length} fichier(s) : {files.map((f) => `${f.name} (${(f.size / 1048576).toFixed(1)} Mo)`).join(', ')}</p>}
+        <p class="muted small">Un audio WhatsApp : appuie longuement sur le message, Partager, « Enregistrer dans Fichiers ». Choisis-le ensuite ici.</p>
         <label>
           Un mot pour Claude (facultatif)
           <textarea value={recap} placeholder="Ce qui m’a semblé important, ce que je n’ai pas compris…" onInput={(e) => setRecap((e.target as HTMLTextAreaElement).value)} />
@@ -307,7 +309,7 @@ export function Cours() {
         </button>
       </div>
       <p class="muted small" style="text-align:center">
-        Piano · suivi, version 2.5, du {__BUILD__}
+        Piano · suivi, version 2.6, du {__BUILD__}
       </p>
     </div>
   );
