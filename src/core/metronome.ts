@@ -4,6 +4,12 @@ export class Metronome {
   beat = 0;
   running = false;
   onBeat: (beat: number) => void = () => {};
+  /** Positions (0 à 7 par mesure) où joue le rythme de la main droite, hors décompte. */
+  slots: number[] = [];
+  swing = false;
+  /** Clic seulement sur les temps 2 et 4 (le décompte reste complet). */
+  only24 = false;
+  countIn = 4;
   private ac: AudioContext | null = null;
   private next = 0;
   private timer: number | undefined;
@@ -23,6 +29,22 @@ export class Metronome {
     o.stop(t + 0.06);
   }
 
+  private tick(t: number): void {
+    const ac = this.ac;
+    if (!ac) return;
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.type = 'triangle';
+    o.frequency.value = 520;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.5, t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+    o.connect(g);
+    g.connect(ac.destination);
+    o.start(t);
+    o.stop(t + 0.12);
+  }
+
   start(): boolean {
     try {
       const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
@@ -39,7 +61,10 @@ export class Metronome {
     this.timer = window.setInterval(() => {
       while (this.next < ac.currentTime + 0.12) {
         const b = this.beat;
-        this.click(b % 4 === 0, this.next);
+        const pos = b % 4;
+        const dur = 60 / this.bpm;
+        if (b < this.countIn || !this.only24 || pos === 1 || pos === 3) this.click(pos === 0, this.next);
+        if (b >= this.countIn) for (const sl of this.slots) if (sl >> 1 === pos) this.tick(this.next + (sl & 1 ? dur * (this.swing ? 2 / 3 : 1 / 2) : 0));
         window.setTimeout(() => this.onBeat(b), Math.max(0, (this.next - ac.currentTime) * 1000));
         this.beat++;
         this.next += 60 / this.bpm;

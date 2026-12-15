@@ -1,3 +1,4 @@
+import { rhythmById } from './rhythm';
 import type { Exercise, Grid, Step, Week } from './types';
 
 const str = (v: unknown, d = ''): string => (typeof v === 'string' ? v : v == null ? d : String(v));
@@ -24,7 +25,9 @@ export function normWeek(o: unknown): Week {
       while (seen.has(sid)) sid += 'b';
       seen.add(sid);
       const bpm = num(y.bpm, 60);
-      return { id: sid, label: str(y.label, 'Étape ' + (j + 1)), text: strs(y.text), bpm, target: Math.max(bpm, num(y.target, bpm)) };
+      const step: Step = { id: sid, label: str(y.label, 'Étape ' + (j + 1)), text: strs(y.text), bpm, target: Math.max(bpm, num(y.target, bpm)) };
+      if (rhythmById(str(y.rhythm))) step.rhythm = str(y.rhythm);
+      return step;
     });
     if (steps.length === 0) throw new Error('étapes');
     return { id, title: str(x.title, 'Exercice ' + (i + 1)), tag: str(x.tag), intro: strs(x.intro), steps, grid: x.grid !== false };

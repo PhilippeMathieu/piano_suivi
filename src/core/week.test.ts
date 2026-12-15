@@ -9,6 +9,14 @@ describe('normWeek', () => {
     expect(w.exercises.flatMap((e) => e.steps)).toHaveLength(14);
     expect(w.grid?.bars).toHaveLength(12);
   });
+  it('garde un rythme connu sur une étape et ignore un rythme inconnu', () => {
+    const w = JSON.parse(JSON.stringify(SEED_WEEK));
+    w.exercises[0].steps[0].rhythm = 'charleston';
+    w.exercises[0].steps[1].rhythm = 'valse-inconnue';
+    const n = normWeek(w);
+    expect(n.exercises[0].steps[0].rhythm).toBe('charleston');
+    expect(n.exercises[0].steps[1].rhythm).toBeUndefined();
+  });
   it('complète les champs manquants et garde des identifiants d’étape uniques', () => {
     const w = normWeek({ date: '2026-12-15', exercises: [{ title: 'A', steps: [{ label: 'x' }, { label: 'y', id: 'e1-1' }] }, { id: 'e1', steps: [{ label: 'z', id: 'e1-1', bpm: 80 }] }] });
     const ids = w.exercises.flatMap((e) => e.steps.map((s) => s.id));

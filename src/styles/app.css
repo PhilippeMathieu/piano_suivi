@@ -154,6 +154,15 @@ input[type='range'] { width: 100%; accent-color: var(--accent); height: 32px; }
 .rec.live .led { animation: pulse 1s infinite; }
 @keyframes pulse { 50% { opacity: 0.25; } }
 
+/* Rythme de la main droite */
+.chips { display: flex; gap: 8px; overflow-x: auto; margin: 0 -18px; padding: 2px 18px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chips .pill { flex: none; }
+.strip { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+.cell { height: 44px; border-radius: 10px; background: var(--card); display: grid; place-items: center; font-family: var(--ui); font-size: 13px; color: var(--faint); }
+.cell.hit { background: var(--accent); color: var(--on-accent); font-weight: 800; }
+.cell.now { outline: 2px solid var(--fg); outline-offset: 1px; }
+
 /* Boucle de mesures */
 .gbar.out { opacity: 0.32; }
 .loop { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; font-family: var(--ui); font-weight: 600; color: var(--muted); }

@@ -1,7 +1,7 @@
 export type Profile = { id: string; name: string; level: string };
 
 /** Une étape d'un exercice : un tempo de départ, un tempo à atteindre, validée à la main. */
-export type Step = { id: string; label: string; text: string[]; bpm: number; target: number };
+export type Step = { id: string; label: string; text: string[]; bpm: number; target: number; rhythm?: string };
 export type Exercise = { id: string; title: string; tag: string; intro: string[]; steps: Step[]; grid: boolean };
 export type Grid = { name: string; bars: string[]; degs: string[] };
 

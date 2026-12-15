@@ -1,3 +1,4 @@
+import { rhythmById } from '../core/rhythm';
 import { curProgress, curWeek, setDone, useApp } from '../core/state';
 import { go } from '../ui/kit';
 import { Mic } from '../ui/Mic';
@@ -44,7 +45,7 @@ export function Exercise({ exId }: { exId: string }) {
                   <p>{t}</p>
                 ))}
                 <p class="tempo-line">
-                  {st.bpm} → {st.target} bpm{last ? `, dernier essai à ${last.bpm}` : ''}
+                  {st.bpm} → {st.target} bpm{rhythmById(st.rhythm) ? `, rythme : ${rhythmById(st.rhythm)!.label}` : ''}{last ? `, dernier essai à ${last.bpm}` : ''}
                 </p>
                 <div class="row" style="margin-top:6px">
                   <button class={on ? 'btn quiet small' : 'btn small'} onClick={() => go(`/seance/${ex.id}/${st.id}`)}>

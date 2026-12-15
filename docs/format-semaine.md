@@ -16,4 +16,6 @@
   ]
 }
 ```
+`steps[].rhythm` (facultatif) : rythme de la main droite présélectionné en séance, parmi `noires`, `deux-quatre`, `charleston`, `contretemps`, `et-1-3`, `anticipation` (8 positions par mesure : 1 et 2 et 3 et 4 et). Un identifiant inconnu est ignoré.
+
 Règles : pas de tableau dans un tableau ; identifiants d'étapes uniques dans la semaine ; `bpm` = tempo de départ, `target` ≥ `bpm`. `grid` (facultatif) : la grille d'accords, une case par mesure ; `exercises[].grid: false` pour ne pas l'afficher.

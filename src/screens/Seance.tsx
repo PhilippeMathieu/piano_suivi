@@ -3,6 +3,7 @@ import { addAttempt, curProgress, curWeek, setDone, useApp } from '../core/state
 import { dayStr, suggestBpm, uid } from '../core/progress';
 import { findStep } from '../core/week';
 import { Metronome } from '../core/metronome';
+import { RHYTHMS, rhythmById } from '../core/rhythm';
 import { Recorder, recSupported } from '../core/recorder';
 import { audioPut } from '../core/storage';
 import { sendToClaude } from '../core/sync';
@@ -31,6 +32,9 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
   const counting = raw >= 0 && raw < COUNT_IN;
   const beat = raw >= COUNT_IN ? raw - COUNT_IN : -1;
   const [useMet, setUseMet] = useState(true);
+  const [rhythm, setRhythm] = useState(found?.step.rhythm ?? '');
+  const [swing, setSwing] = useState(false);
+  const [only24, setOnly24] = useState(false);
   const [recOn, setRecOn] = useState(false);
   const [hasRec, setHasRec] = useState(false);
   const [sheet, setSheet] = useState(false);
@@ -66,6 +70,13 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
   useEffect(() => {
     met.current.bpm = bpm;
   }, [bpm]);
+  useEffect(() => {
+    const m = met.current;
+    m.slots = rhythmById(rhythm)?.slots ?? [];
+    m.swing = swing;
+    m.only24 = only24;
+    m.countIn = COUNT_IN;
+  }, [rhythm, swing, only24]);
   useEffect(() => {
     if (!running) return;
     const id = window.setInterval(() => setSec((x) => x + 1), 1000);
@@ -211,6 +222,24 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
         ))}
       </div>
 
+      <div class="chips" role="group" aria-label="Rythme de la main droite">
+        <button class="pill" aria-pressed={!rhythm} onClick={() => setRhythm('')}>
+          Sans rythme
+        </button>
+        {RHYTHMS.map((r) => (
+          <button class="pill" aria-pressed={rhythm === r.id} onClick={() => setRhythm(r.id)}>
+            {r.label}
+          </button>
+        ))}
+      </div>
+      {rhythmById(rhythm) && (
+        <div class="strip" aria-hidden="true">
+          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
+            <span class={'cell' + (rhythmById(rhythm)!.slots.includes(i) ? ' hit' : '') + (raw >= COUNT_IN && Math.floor(i / 2) === raw % 4 ? ' now' : '')}>{i % 2 ? 'et' : i / 2 + 1}</span>
+          ))}
+        </div>
+      )}
+
       {grid && <GridView grid={grid} active={active} range={loop ?? undefined} />}
       {grid && (
         <div class="loop">
@@ -247,6 +276,12 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
       <div class="pills" style="justify-content:center">
         <button class="pill" aria-pressed={useMet} onClick={() => setUseMet(!useMet)}>
           Métronome
+        </button>
+        <button class="pill" aria-pressed={only24} onClick={() => setOnly24(!only24)}>
+          Clic sur 2 et 4
+        </button>
+        <button class="pill" aria-pressed={swing} onClick={() => setSwing(!swing)}>
+          Swing
         </button>
         {recSupported() && (
           <button class="pill" aria-pressed={recOn} onClick={() => void toggleRec()}>
