@@ -72,12 +72,22 @@ export async function getText(c: GhConfig, path: string): Promise<string | null>
 }
 
 /** Envoie un fichier ; réessaie 3 fois si le réseau coupe ou si GitHub répond 5xx. */
-export async function putFile(c: GhConfig, path: string, content64: string, message: string): Promise<void> {
+export async function getFile(c: GhConfig, path: string): Promise<{ text: string; sha: string } | null> {
+  const r = await call(c, url(c, path));
+  if (r.status === 404) return null;
+  if (!r.ok) throw new GhError(r.status, explain(r.status));
+  const j = (await r.json()) as { content: string; sha: string };
+  const bin = atob(j.content.replace(/\n/g, ''));
+  const text = new TextDecoder().decode(Uint8Array.from(bin, (ch) => ch.charCodeAt(0)));
+  return { text, sha: j.sha };
+}
+
+export async function putFile(c: GhConfig, path: string, content64: string, message: string, sha?: string): Promise<void> {
   let last: GhError = new GhError(0, 'Échec.');
   for (let k = 0; k < 3; k++) {
     if (k) await new Promise((ok) => setTimeout(ok, 1500 * k));
     try {
-      const r = await call(c, url(c, path), { method: 'PUT', body: JSON.stringify({ message, content: content64 }), headers: { 'Content-Type': 'application/json' } });
+      const r = await call(c, url(c, path), { method: 'PUT', body: JSON.stringify(sha ? { message, content: content64, sha } : { message, content: content64 }), headers: { 'Content-Type': 'application/json' } });
       if (r.ok) return;
       last = new GhError(r.status, explain(r.status));
       if (r.status < 500) throw last;

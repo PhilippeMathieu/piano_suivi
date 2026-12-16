@@ -1,10 +1,11 @@
 // Échanges avec le dépôt privé : récupérer les semaines, déposer un cours, envoyer le travail à Claude.
 import { audioGet } from './storage';
-import { CHUNK, b64Of, b64OfText, dataPath, getText, listDir, partName, putFile, safeName } from './github';
+import { CHUNK, GhError, getFile, b64Of, b64OfText, dataPath, getText, listDir, partName, putFile, safeName } from './github';
 import { extOf } from './recorder';
-import { curProfile, curProgress, curWeek, get, markSent, putWeek, selectWeek, setConseils, status } from './state';
+import { applyMerged, curProfile, setOnPersist, curProgress, curWeek, get, markSent, putWeek, selectWeek, setConseils, status } from './state';
 import { normWeek } from './week';
-import type { Conseil, GhConfig } from './types';
+import { mergeNotes, mergeProgressMap } from './progress';
+import type { Conseil, GhConfig, Progress, VoiceNote } from './types';
 
 function cfgOrThrow(): GhConfig {
   const c = get().cfg;
@@ -65,6 +66,55 @@ export async function pullConseils(): Promise<number> {
   return n;
 }
 
+/** Progression et notes partagées entre tes appareils : fichier profiles/<profil>/etat.json, fusionné sans rien perdre. */
+let syncing = false;
+export async function syncState(): Promise<void> {
+  const s0 = get();
+  const c = s0.cfg;
+  if (!c?.token || !navigator.onLine || syncing) return;
+  syncing = true;
+  try {
+    const path = dataPath(s0.pid, 'etat.json');
+    for (let k = 0; k < 2; k++) {
+      const remote = await getFile(c, path);
+      let rp: Record<string, Progress> = {};
+      let rn: VoiceNote[] = [];
+      if (remote) {
+        try {
+          const j = JSON.parse(remote.text) as { progress?: Record<string, Progress>; notes?: VoiceNote[] };
+          rp = j.progress ?? {};
+          rn = j.notes ?? [];
+        } catch {
+          /* fichier illisible : on le réécrit */
+        }
+      }
+      const s = get();
+      if (s.pid !== s0.pid) return;
+      const progress = mergeProgressMap(s.progress, rp);
+      const notes = mergeNotes(s.notes, rn);
+      if (JSON.stringify(progress) !== JSON.stringify(s.progress) || JSON.stringify(notes) !== JSON.stringify(s.notes)) applyMerged(s.pid, progress, notes);
+      const body = JSON.stringify({ progress, notes, updatedAt: new Date().toISOString() }, null, 1);
+      if (remote && JSON.stringify({ progress: rp, notes: rn }) === JSON.stringify({ progress, notes })) return;
+      try {
+        await putFile(c, path, b64OfText(body), 'Progression synchronisée', remote?.sha);
+        return;
+      } catch (e) {
+        if (!(e instanceof GhError) || (e.status !== 409 && e.status !== 422) || k) throw e;
+      }
+    }
+  } catch {
+    /* hors ligne ou jeton expiré : on réessaiera à la prochaine modification */
+  } finally {
+    syncing = false;
+  }
+}
+
+let timer = 0;
+setOnPersist(() => {
+  window.clearTimeout(timer);
+  timer = window.setTimeout(() => void syncState(), 4000);
+});
+
 let lastAuto = 0;
 /** À l'ouverture et au retour dans l'appli : semaines et conseils, en silence (au plus une fois toutes les 2 min). */
 export async function autoSync(): Promise<{ weeks: number; conseils: number }> {
@@ -75,6 +125,7 @@ export async function autoSync(): Promise<{ weeks: number; conseils: number }> {
   try {
     r.weeks = await pullWeeks();
     r.conseils = await pullConseils();
+    await syncState();
   } catch {
     /* pas de réseau ou jeton expiré : on réessaiera plus tard */
   }

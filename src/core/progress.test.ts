@@ -36,3 +36,23 @@ describe('suivi', () => {
     expect(t).toContain('Questions pour le prof : Le motif exact ?');
   });
 });
+
+import { mergeProgress, mergeNotes } from './progress';
+describe('fusion entre appareils', () => {
+  const at = (id: string, ts: number) => ({ id, ts, date: '2026-12-16', exId: 'e1', stepId: 's', min: 5, bpm: 60, mood: 3, note: '', rec: '' });
+  it('réunit séances et validations, la plus récente gagne', () => {
+    const a = { done: { s1: 10 }, undone: { s2: 30 }, attempts: [at('x', 1)], questions: 'a', qts: 5 };
+    const b = { done: { s2: 20, s3: 5 }, attempts: [at('x', 1), at('y', 2)], questions: 'bb', qts: 9 };
+    const m = mergeProgress(a, b);
+    expect(Object.keys(m.done).sort()).toEqual(['s1', 's3']);
+    expect(m.attempts.map((x) => x.id)).toEqual(['x', 'y']);
+    expect(m.questions).toBe('bb');
+  });
+  it('une étape dévalidée plus récemment reste dévalidée', () => {
+    expect(mergeProgress({ done: { s: 5 }, attempts: [], questions: '' }, { done: {}, undone: { s: 9 }, attempts: [], questions: '' }).done).toEqual({});
+  });
+  it('réunit les notes sans doublon', () => {
+    const n = (id: string, ts: number) => ({ id, ts, weekId: 'w', exId: '', stepId: '', kind: '' as const, text: '', audio: '', dur: 0 });
+    expect(mergeNotes([n('a', 1)], [n('a', 1), n('b', 2)]).map((x) => x.id)).toEqual(['b', 'a']);
+  });
+});

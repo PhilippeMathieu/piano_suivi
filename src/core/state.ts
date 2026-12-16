@@ -77,6 +77,12 @@ export function init(): void {
   emit();
 }
 
+/** Appelé après chaque enregistrement local : sert à lancer la synchronisation entre appareils. */
+export let onPersist: () => void = () => {};
+export const setOnPersist = (f: () => void): void => {
+  onPersist = f;
+};
+
 const persist = (): boolean => {
   const ok = [
     lsSet('w:' + S.pid, S.weeks),
@@ -86,6 +92,7 @@ const persist = (): boolean => {
     lsSet('sent:' + S.pid, S.sent)
   ].every(Boolean);
   if (!ok) S = { ...S, msg: 'Enregistrement impossible : stockage plein ?' };
+  else onPersist();
   return ok;
 };
 
@@ -117,9 +124,15 @@ export function putWeek(w: Week, select: boolean): void {
 export function setDone(stepId: string, on: boolean): void {
   const p = curProgress();
   const done = { ...p.done };
-  if (on) done[stepId] = Date.now();
-  else delete done[stepId];
-  set({ progress: { ...S.progress, [S.wid]: { ...p, done } } });
+  const undone = { ...(p.undone ?? {}) };
+  if (on) {
+    done[stepId] = Date.now();
+    delete undone[stepId];
+  } else {
+    delete done[stepId];
+    undone[stepId] = Date.now();
+  }
+  set({ progress: { ...S.progress, [S.wid]: { ...p, done, undone } } });
   persist();
 }
 
@@ -130,7 +143,7 @@ export function addAttempt(a: Attempt): void {
 }
 
 export function setQuestions(q: string): void {
-  set({ progress: { ...S.progress, [S.wid]: { ...curProgress(), questions: q } } });
+  set({ progress: { ...S.progress, [S.wid]: { ...curProgress(), questions: q, qts: Date.now() } } });
   persist();
 }
 
@@ -156,6 +169,15 @@ export async function removeNote(id: string): Promise<void> {
       /* déjà absent */
     }
   }
+}
+
+/** Remplace progression et notes du profil actif par la fusion avec l'autre appareil. */
+export function applyMerged(pid: string, progress: Record<string, Progress>, notes: VoiceNote[]): void {
+  if (pid !== S.pid) return;
+  S = { ...S, progress, notes };
+  lsSet('pr:' + pid, progress);
+  lsSet('n:' + pid, notes);
+  emit();
 }
 
 export function setConseils(list: Conseil[]): void {

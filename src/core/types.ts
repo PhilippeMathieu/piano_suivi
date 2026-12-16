@@ -33,7 +33,7 @@ export type Attempt = {
 };
 
 /** Ce qui est à toi : étapes validées, séances, questions. Séparé du contenu de la semaine. */
-export type Progress = { done: Record<string, number>; attempts: Attempt[]; questions: string };
+export type Progress = { done: Record<string, number>; attempts: Attempt[]; questions: string; undone?: Record<string, number>; qts?: number };
 
 /** Réponse de Claude à un envoi : fichier .md du dépôt de données. */
 export type Conseil = { name: string; text: string };

@@ -1,6 +1,6 @@
 import { useEffect } from 'preact/hooks';
 import { init } from './core/state';
-import { autoSync } from './core/sync';
+import { autoSync, syncState } from './core/sync';
 import { Home } from './screens/Home';
 import { Exercise } from './screens/Exercise';
 import { Seance } from './screens/Seance';
@@ -25,6 +25,7 @@ export function App() {
     sync();
     const onVis = (): void => {
       if (!document.hidden) sync();
+      else void syncState();
     };
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);

@@ -55,3 +55,34 @@ export function bilanText(w: Week, p: Progress, notes: VoiceNote[]): string {
   if (p.questions) L.push('Questions pour le prof : ' + p.questions);
   return L.join('\n');
 }
+
+/** Fusionne deux copies d'une progression (deux appareils) : rien n'est perdu, la modification la plus récente gagne. */
+export function mergeProgress(a: Progress, b: Progress): Progress {
+  const done: Record<string, number> = {};
+  const undone: Record<string, number> = {};
+  const ids = new Set([...Object.keys(a.done), ...Object.keys(b.done), ...Object.keys(a.undone ?? {}), ...Object.keys(b.undone ?? {})]);
+  for (const id of ids) {
+    const d = Math.max(a.done[id] ?? 0, b.done[id] ?? 0);
+    const u = Math.max(a.undone?.[id] ?? 0, b.undone?.[id] ?? 0);
+    if (d > u) done[id] = d;
+    else if (u) undone[id] = u;
+  }
+  const seen = new Set<string>();
+  const attempts = [...a.attempts, ...b.attempts].filter((x) => !seen.has(x.id) && !!seen.add(x.id)).sort((x, y) => x.ts - y.ts);
+  const qa = a.qts ?? 0;
+  const qb = b.qts ?? 0;
+  const questions = qa === qb ? (a.questions.length >= b.questions.length ? a.questions : b.questions) : qa > qb ? a.questions : b.questions;
+  return { done, undone, attempts, questions, qts: Math.max(qa, qb) };
+}
+
+export function mergeProgressMap(a: Record<string, Progress>, b: Record<string, Progress>): Record<string, Progress> {
+  const out: Record<string, Progress> = {};
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) out[k] = mergeProgress(a[k] ?? emptyProgress(), b[k] ?? emptyProgress());
+  return out;
+}
+
+/** Notes : réunies par identifiant ; en cas de doublon, l'appareil local fait foi pour le texte et la catégorie. */
+export function mergeNotes(local: VoiceNote[], remote: VoiceNote[]): VoiceNote[] {
+  const ids = new Set(local.map((n) => n.id));
+  return [...local, ...remote.filter((n) => !ids.has(n.id))].sort((x, y) => y.ts - x.ts);
+}
