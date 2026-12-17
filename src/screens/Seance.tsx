@@ -7,6 +7,7 @@ import { RHYTHMS, rhythmById } from '../core/rhythm';
 import { Recorder, recSupported } from '../core/recorder';
 import { audioPut } from '../core/storage';
 import { sendToClaude } from '../core/sync';
+import { BarSheet } from './BarSheet';
 import { GridView, Sheet, fmtClock, go, toast } from '../ui/kit';
 import { Mic } from '../ui/Mic';
 
@@ -41,6 +42,10 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
   const [done, setDone2] = useState(false);
   const [sending, setSending] = useState(false);
   const [loop, setLoop] = useState<[number, number] | null>(null);
+  const [edited, setEdited] = useState<string[] | null>(null);
+  const [atelier, setAtelier] = useState(false);
+  const [tonesOn, setTonesOn] = useState(false);
+  const [pick, setPick] = useState<number | null>(null);
   const [fMin, setFMin] = useState(1);
   const [fBpm, setFBpm] = useState(bpm);
   const [mood, setMood] = useState(0);
@@ -240,7 +245,37 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
         </div>
       )}
 
-      {grid && <GridView grid={grid} active={active} range={loop ?? undefined} />}
+      {grid && (
+        <GridView
+          grid={{ ...grid, bars: edited ?? grid.bars }}
+          active={active}
+          range={loop ?? undefined}
+          showTones={tonesOn}
+          changed={edited ? edited.map((b, i) => b !== grid.bars[i]) : undefined}
+          onPick={(i) => (atelier ? setPick(i) : setLoop(loop && loop[0] === i + 1 && loop[1] === i + 1 ? null : [i + 1, i + 1]))}
+        />
+      )}
+      {grid && (
+        <>
+          <div class="pills" style="justify-content:center">
+            <button class="pill" aria-pressed={tonesOn} onClick={() => setTonesOn(!tonesOn)}>
+              Notes à jouer
+            </button>
+            <button class="pill" aria-pressed={atelier} onClick={() => setAtelier(!atelier)}>
+              Modifier la grille
+            </button>
+            {edited && edited.some((b, i) => b !== grid.bars[i]) && (
+              <button class="pill" onClick={() => setEdited(null)}>
+                Grille d’origine
+              </button>
+            )}
+          </div>
+          <p class="muted small" style="text-align:center">
+            {atelier ? 'Touche une mesure pour la modifier : 2-5, triton, qualité de l’accord.' : 'Touche une mesure pour boucler dessus.'}
+            {tonesOn ? ' Sous chaque accord : tierce · septième (main droite). Main gauche : la racine.' : ''}
+          </p>
+        </>
+      )}
       {grid && (
         <div class="loop">
           <button class="pill" aria-pressed={!!loop} onClick={() => setLoop(loop ? null : [1, nb])}>
@@ -295,6 +330,16 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
       </div>
       {hasRec && !recOn && <p class="muted small" style="text-align:center">Un enregistrement est prêt pour cette séance.</p>}
 
+      {grid && pick !== null && (
+        <BarSheet
+          i={pick}
+          bars={edited ?? grid.bars}
+          orig={grid.bars}
+          onChange={setEdited}
+          onLoop={() => setLoop([pick + 1, pick + 1])}
+          onClose={() => setPick(null)}
+        />
+      )}
       {sheet && (
         <Sheet onClose={() => (done ? go('/ex/' + ex.id) : setSheet(false))}>
           {done ? (

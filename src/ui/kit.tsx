@@ -1,3 +1,4 @@
+import { chordsOf, tones } from '../core/theory';
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { audioUrl } from '../core/storage';
@@ -82,14 +83,30 @@ export function Keys({ done }: { done: boolean[] }) {
   );
 }
 
-export function GridView({ grid, active, range }: { grid: Grid; active: number; range?: [number, number] }) {
+type GridProps = { grid: Grid; active: number; range?: [number, number]; onPick?: (i: number) => void; showTones?: boolean; changed?: boolean[] };
+
+export function GridView({ grid, active, range, onPick, showTones, changed }: GridProps) {
   return (
     <div class="grid">
       {grid.bars.map((c, i) => (
-        <div class={'gbar' + (i === active ? ' on' : '') + (range && (i + 1 < range[0] || i + 1 > range[1]) ? ' out' : '')}>
+        <div
+          class={'gbar' + (i === active ? ' on' : '') + (range && (i + 1 < range[0] || i + 1 > range[1]) ? ' out' : '') + (changed?.[i] ? ' ch' : '') + (onPick ? ' pick' : '')}
+          role={onPick ? 'button' : undefined}
+          tabIndex={onPick ? 0 : undefined}
+          aria-label={onPick ? `Mesure ${i + 1}, ${c}` : undefined}
+          onClick={onPick ? () => onPick(i) : undefined}
+          onKeyDown={onPick ? (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onPick(i)) : undefined}
+        >
           <div class="n">{i + 1}</div>
           <div class="c">{c}</div>
-          <div class="d">{grid.degs[i] ?? ''}</div>
+          {showTones ? (
+            chordsOf(c).map((ch) => {
+              const t = tones(ch);
+              return <div class="t">{t.third} · {t.seventh}</div>;
+            })
+          ) : (
+            <div class="d">{changed?.[i] ? 'modifiée' : grid.degs[i] ?? ''}</div>
+          )}
         </div>
       ))}
     </div>
