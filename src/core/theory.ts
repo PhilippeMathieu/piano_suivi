@@ -79,3 +79,74 @@ export function tritone(c: Chord): Chord {
 }
 
 export const withKind = (c: Chord, kind: Kind): Chord => make(c.root, kind);
+
+// ---------- Placement des notes sur le clavier (numéros MIDI : Do central = 60) ----------
+export type Shape = 'guide' | 'A' | 'B';
+export type Voiced = { chord: Chord; name: string; lh: number; lhName: string; rh: number[]; names: string[]; form: 'A' | 'B' | null };
+
+const degree = (c: Chord, d: '3' | '5' | '7' | '9' | '13'): Note => {
+  const minorThird = c.kind === 'min' || c.kind === 'hdim' || c.kind === 'dim';
+  const flatFifth = c.kind === 'hdim' || c.kind === 'dim';
+  const sev = c.kind === 'maj' ? 11 : c.kind === 'dim' ? 9 : 10;
+  if (d === '3') return up(c.root, 2, minorThird ? 3 : 4);
+  if (d === '5') return up(c.root, 4, flatFifth ? 6 : 7);
+  if (d === '7') return up(c.root, 6, sev);
+  if (d === '9') return up(c.root, 1, 2);
+  return up(c.root, 5, 9);
+};
+
+/** Accords sans fondamentale (forme A : tierce en bas ; forme B : septième en bas). */
+export function formOrder(c: Chord, form: 'A' | 'B'): Note[] {
+  const dom = c.kind === 'dom';
+  const d: ('3' | '5' | '7' | '9' | '13')[] = form === 'A' ? ['3', dom ? '13' : '5', '7', '9'] : ['7', '9', '3', dom ? '13' : '5'];
+  return d.map((x) => degree(c, x));
+}
+
+const stack = (pcs: number[], base: number): number[] => {
+  const out = [base];
+  for (const p of pcs.slice(1)) {
+    let m = out[out.length - 1] + 1;
+    while (mod(m, 12) !== p) m++;
+    out.push(m);
+  }
+  return out;
+};
+
+/** Choisit l'octave qui bouge le moins par rapport à l'accord précédent. */
+function place(orders: Note[][], prevAvg: number): { notes: Note[]; midi: number[] } {
+  let best: { notes: Note[]; midi: number[]; cost: number } | null = null;
+  for (const notes of orders) {
+    const pcs = notes.map((n) => n.pc);
+    for (let base = 52; base <= 72; base++) {
+      if (mod(base, 12) !== pcs[0]) continue;
+      const midi = stack(pcs, base);
+      const avg = midi.reduce((a, b) => a + b, 0) / midi.length;
+      const cost = Math.abs(avg - prevAvg) + (midi[midi.length - 1] > 76 ? 50 : 0);
+      if (!best || cost < best.cost) best = { notes, midi, cost };
+    }
+  }
+  return best!;
+}
+
+/**
+ * Notes à jouer pour chaque accord d'une grille. Les accords sont enchaînés : la forme A/B change
+ * quand la fondamentale monte d'une quarte (2-5, 5-1), et l'octave est choisie pour bouger le moins possible.
+ */
+export function voiceBars(bars: string[], shape: Shape, start: 'A' | 'B' = 'A'): (Voiced | null)[][] {
+  let prevAvg = 66;
+  let prevRoot: number | null = null;
+  let form: 'A' | 'B' = start;
+  return bars.map((bar) =>
+    bar.split(/\s+/).map((tok): Voiced | null => {
+      const c = parseChord(tok);
+      if (!c) return null;
+      if (prevRoot !== null && mod(c.root.pc - prevRoot, 12) === 5) form = form === 'A' ? 'B' : 'A';
+      prevRoot = c.root.pc;
+      const orders = shape === 'guide' ? [[degree(c, '3'), degree(c, '7')], [degree(c, '7'), degree(c, '3')]] : [formOrder(c, shape === 'A' ? form : form === 'A' ? 'B' : 'A')];
+      // en mode A/B, « form » suit la chaîne ; le choix de départ (A ou B) décide de la première forme
+      const p = place(orders, prevAvg);
+      prevAvg = p.midi.reduce((a, b) => a + b, 0) / p.midi.length;
+      return { chord: c, name: nameOf(c), lh: 40 + mod(c.root.pc - 40, 12), lhName: noteName(c.root), rh: p.midi, names: p.notes.map(noteName), form: shape === 'guide' ? null : shape === 'A' ? form : form === 'A' ? 'B' : 'A' };
+    })
+  );
+}

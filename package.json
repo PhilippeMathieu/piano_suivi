@@ -10,7 +10,8 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "preact": "^10.29.8"
+    "preact": "^10.29.8",
+    "vexflow": "^4.2.5"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",

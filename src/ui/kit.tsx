@@ -1,4 +1,3 @@
-import { chordsOf, tones } from '../core/theory';
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentChildren } from 'preact';
 import { audioUrl } from '../core/storage';
@@ -83,9 +82,9 @@ export function Keys({ done }: { done: boolean[] }) {
   );
 }
 
-type GridProps = { grid: Grid; active: number; range?: [number, number]; onPick?: (i: number) => void; showTones?: boolean; changed?: boolean[] };
+type GridProps = { grid: Grid; active: number; range?: [number, number]; onPick?: (i: number) => void; lines?: string[][]; changed?: boolean[] };
 
-export function GridView({ grid, active, range, onPick, showTones, changed }: GridProps) {
+export function GridView({ grid, active, range, onPick, lines, changed }: GridProps) {
   return (
     <div class="grid">
       {grid.bars.map((c, i) => (
@@ -99,11 +98,8 @@ export function GridView({ grid, active, range, onPick, showTones, changed }: Gr
         >
           <div class="n">{i + 1}</div>
           <div class="c">{c}</div>
-          {showTones ? (
-            chordsOf(c).map((ch) => {
-              const t = tones(ch);
-              return <div class="t">{t.third} · {t.seventh}</div>;
-            })
+          {lines ? (
+            (lines[i] ?? []).map((l) => <div class="t">{l}</div>)
           ) : (
             <div class="d">{changed?.[i] ? 'modifiée' : grid.degs[i] ?? ''}</div>
           )}

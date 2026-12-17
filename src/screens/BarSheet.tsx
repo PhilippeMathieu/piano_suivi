@@ -1,16 +1,18 @@
 import { Sheet } from '../ui/kit';
-import { QUALITIES, chordsOf, nameOf, parseChord, tones, tritone, twoFive, withKind } from '../core/theory';
+import { Keyboard } from '../ui/Keyboard';
+import { QUALITIES, chordsOf, nameOf, parseChord, tones, tritone, twoFive, withKind, type Voiced } from '../core/theory';
 
 type Props = {
   i: number;
   bars: string[];
   orig: string[];
+  voiced: (Voiced | null)[];
   onChange: (bars: string[]) => void;
   onLoop: () => void;
   onClose: () => void;
 };
 
-export function BarSheet({ i, bars, orig, onChange, onLoop, onClose }: Props) {
+export function BarSheet({ i, bars, orig, voiced, onChange, onLoop, onClose }: Props) {
   const n = bars.length;
   const bar = bars[i];
   const tokens = bar.split(/\s+/);
@@ -47,6 +49,11 @@ export function BarSheet({ i, bars, orig, onChange, onLoop, onClose }: Props) {
         return (
           <div class="chordbox">
             <b class="big">{nameOf(c)}</b>
+            {voiced[idx] && (
+              <Keyboard
+                marks={[{ midi: voiced[idx]!.lh, hand: 'l', label: voiced[idx]!.lhName }, ...voiced[idx]!.rh.map((m, k) => ({ midi: m, hand: 'r' as const, label: voiced[idx]!.names[k] }))]}
+              />
+            )}
             <p class="muted small">
               Main gauche : <b>{t.root}</b> (la racine ; en marche : {t.root}, {t.third}, {t.fifth}).
               <br />

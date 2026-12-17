@@ -19,3 +19,9 @@
 `steps[].rhythm` (facultatif) : rythme de la main droite présélectionné en séance, parmi `noires`, `deux-quatre`, `charleston`, `contretemps`, `et-1-3`, `anticipation` (8 positions par mesure : 1 et 2 et 3 et 4 et). Un identifiant inconnu est ignoré.
 
 Règles : pas de tableau dans un tableau ; identifiants d'étapes uniques dans la semaine ; `bpm` = tempo de départ, `target` ≥ `bpm`. `grid` (facultatif) : la grille d'accords, une case par mesure ; `exercises[].grid: false` pour ne pas l'afficher.
+
+## Champs facultatifs d'une étape (versions 3.0 et 3.1)
+- `key` : tonalité d'écriture (« C », « F », « B♭ »). Affiche les 12 tonalités ; la grille de l'étape et la phrase sont transposées.
+- `grid` : grille propre à l'étape `{ name, bars[], degs[] }` (au moins 3 mesures). Sinon : celle de la semaine, si l'exercice a `grid: true`.
+- `voicing` : `guide`, `A` ou `B`. Active « Notes à jouer » avec cette forme (clavier, notes sous les accords).
+- `phrase` : `{ clef: "treble"|"bass", bars: [{ chord: "Dm7", notes: "F4/e A4/e C5/e E5/e D5/q C5/q" }] }`. Notes : lettre, `♭` ou `♯`, octave (Do central = C4), `/` puis la durée (`w` ronde, `h` blanche, `q` noire, `e` croche) ; silence : `r/q`. Chaque mesure doit faire exactement 4 temps, sinon la phrase est ignorée. Au plus 16 mesures.

@@ -1,7 +1,12 @@
 export type Profile = { id: string; name: string; level: string };
 
 /** Une étape d'un exercice : un tempo de départ, un tempo à atteindre, validée à la main. */
-export type Step = { id: string; label: string; text: string[]; bpm: number; target: number; rhythm?: string };
+export type PhraseData = { clef?: string; bars: { chord?: string; notes: string }[] };
+/**
+ * `key` : tonalité d'écriture (« C ») ; elle autorise le changement de tonalité de la grille et de la phrase.
+ * `grid` : grille propre à l'étape (sinon celle de la semaine). `voicing` : forme présélectionnée (guide, A ou B).
+ */
+export type Step = { id: string; label: string; text: string[]; bpm: number; target: number; rhythm?: string; key?: string; voicing?: 'guide' | 'A' | 'B'; grid?: Grid; phrase?: PhraseData };
 export type Exercise = { id: string; title: string; tag: string; intro: string[]; steps: Step[]; grid: boolean };
 export type Grid = { name: string; bars: string[]; degs: string[] };
 

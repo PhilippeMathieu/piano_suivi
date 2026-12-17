@@ -1,4 +1,5 @@
 import { rhythmById } from './rhythm';
+import { parsePhrase } from './transpose';
 import type { Exercise, Grid, Step, Week } from './types';
 
 const str = (v: unknown, d = ''): string => (typeof v === 'string' ? v : v == null ? d : String(v));
@@ -8,6 +9,11 @@ const num = (v: unknown, d: number): number => {
 };
 const strs = (v: unknown): string[] => (Array.isArray(v) ? v.map((x) => str(x)).filter(Boolean) : []);
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' ? (v as Record<string, unknown>) : {});
+
+function normGrid(v: unknown): Grid | null {
+  const g = rec(v);
+  return Array.isArray(g.bars) && g.bars.length >= 3 ? { name: str(g.name, 'Grille'), bars: g.bars.map((b) => str(b)), degs: strs(g.degs) } : null;
+}
 
 /** Remet une semaine (reçue du dépôt ou collée) au format de l'appli. Lève une erreur si elle est inutilisable. */
 export function normWeek(o: unknown): Week {
@@ -27,14 +33,20 @@ export function normWeek(o: unknown): Week {
       const bpm = num(y.bpm, 60);
       const step: Step = { id: sid, label: str(y.label, 'Étape ' + (j + 1)), text: strs(y.text), bpm, target: Math.max(bpm, num(y.target, bpm)) };
       if (rhythmById(str(y.rhythm))) step.rhythm = str(y.rhythm);
+      if (/^[A-G][♭♯]?$/.test(str(y.key))) step.key = str(y.key);
+      if (y.voicing === 'guide' || y.voicing === 'A' || y.voicing === 'B') step.voicing = y.voicing;
+      const sg = normGrid(y.grid);
+      if (sg) step.grid = sg;
+      if (parsePhrase(y.phrase)) {
+        const ph = rec(y.phrase);
+        step.phrase = { clef: str(ph.clef, 'treble'), bars: (ph.bars as unknown[]).map((b) => ({ chord: str(rec(b).chord), notes: str(rec(b).notes) })) };
+      }
       return step;
     });
     if (steps.length === 0) throw new Error('étapes');
     return { id, title: str(x.title, 'Exercice ' + (i + 1)), tag: str(x.tag), intro: strs(x.intro), steps, grid: x.grid !== false };
   });
-  let grid: Grid | null = null;
-  const g = rec(r.grid);
-  if (Array.isArray(g.bars) && g.bars.length >= 4) grid = { name: str(g.name, 'Grille'), bars: g.bars.map((b) => str(b)), degs: strs(g.degs) };
+  const grid = normGrid(r.grid);
   return {
     id: str(r.id, date),
     rev: Math.floor(num(r.rev, 1)),

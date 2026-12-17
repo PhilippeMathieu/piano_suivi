@@ -8,6 +8,11 @@ import { Recorder, recSupported } from '../core/recorder';
 import { audioPut } from '../core/storage';
 import { sendToClaude } from '../core/sync';
 import { BarSheet } from './BarSheet';
+import { Docs } from './Docs';
+import { PhrasePanel, flatsFor } from './PhrasePanel';
+import { KEYS_CYCLE, parsePhrase, rootPc, semisBetween, transposeBar } from '../core/transpose';
+import { voiceBars, type Shape } from '../core/theory';
+import { Keyboard, type Mark } from '../ui/Keyboard';
 import { GridView, Sheet, fmtClock, go, toast } from '../ui/kit';
 import { Mic } from '../ui/Mic';
 
@@ -44,7 +49,9 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
   const [loop, setLoop] = useState<[number, number] | null>(null);
   const [edited, setEdited] = useState<string[] | null>(null);
   const [atelier, setAtelier] = useState(false);
-  const [tonesOn, setTonesOn] = useState(false);
+  const [tonesOn, setTonesOn] = useState(!!found?.step.voicing);
+  const [shape, setShape] = useState<Shape>(found?.step.voicing ?? 'guide');
+  const [semis, setSemisRaw] = useState(0);
   const [pick, setPick] = useState<number | null>(null);
   const [fMin, setFMin] = useState(1);
   const [fBpm, setFBpm] = useState(bpm);
@@ -99,7 +106,16 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
     );
   }
   const { ex, step } = found;
-  const grid = ex.grid ? w.grid : null;
+  const baseGrid = step.grid ?? (ex.grid ? w.grid : null);
+  const refKey = step.key ?? 'C';
+  const flats = flatsFor(refKey, semis);
+  const grid = baseGrid && step.key && semis !== 0 ? { ...baseGrid, bars: baseGrid.bars.map((b) => transposeBar(b, semis, flats)) } : baseGrid;
+  const phrase = step.phrase ? parsePhrase(step.phrase) : null;
+  const setSemis = (n: number): void => {
+    setSemisRaw(n);
+    setEdited(null);
+  };
+  const curPc = (((rootPc(refKey) + semis) % 12) + 12) % 12;
 
   const keepAwake = async (): Promise<void> => {
     try {
@@ -195,6 +211,13 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
       const [a, b] = l ?? [1, nb];
       return i === 0 ? [Math.max(1, Math.min(b, a + d)), b] : [a, Math.min(nb, Math.max(a, b + d))];
     });
+  const shownBars = edited ?? grid?.bars ?? [];
+  const voiced = grid ? voiceBars(shownBars, shape) : [];
+  const lines = tonesOn && grid ? voiced.map((bar) => bar.filter((v) => !!v).map((v) => (shape === 'guide' ? v!.names.join(' · ') : v!.names.join(' ')))) : undefined;
+  const focus = grid ? (active >= 0 ? active : pick ?? (loop ? loop[0] - 1 : 0)) : 0;
+  const fb = voiced[focus]?.filter((v) => !!v) ?? [];
+  const fv = fb.length > 1 && active >= 0 ? fb[Math.min(fb.length - 1, Math.floor((beat % 4) / (4 / fb.length)))] : fb[0];
+  const marks: Mark[] = fv ? [{ midi: fv.lh, hand: 'l', label: fv.lhName }, ...fv.rh.map((m, k) => ({ midi: m, hand: 'r' as const, label: fv.names[k] }))] : [];
   const tempoStep = (d: number): void => setBpm((b) => Math.max(30, Math.min(200, b + d)));
 
   return (
@@ -209,6 +232,16 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
       {step.text.map((t) => (
         <p class="muted">{t}</p>
       ))}
+      {phrase && <PhrasePanel phrase={phrase} refKey={refKey} semis={semis} onSemis={setSemis} bpm={bpm} />}
+      {!phrase && step.key && (
+        <div class="chips" role="group" aria-label="Tonalité">
+          {KEYS_CYCLE.map((k) => (
+            <button class="pill" aria-pressed={rootPc(k) === curPc} onClick={() => setSemis(semisBetween(refKey, k))}>
+              {k}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div class="tempo">
         <button aria-label="Moins 5" onClick={() => tempoStep(-5)}>
@@ -247,10 +280,10 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
 
       {grid && (
         <GridView
-          grid={{ ...grid, bars: edited ?? grid.bars }}
+          grid={{ ...grid, bars: shownBars }}
           active={active}
           range={loop ?? undefined}
-          showTones={tonesOn}
+          lines={lines}
           changed={edited ? edited.map((b, i) => b !== grid.bars[i]) : undefined}
           onPick={(i) => (atelier ? setPick(i) : setLoop(loop && loop[0] === i + 1 && loop[1] === i + 1 ? null : [i + 1, i + 1]))}
         />
@@ -270,9 +303,19 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
               </button>
             )}
           </div>
+          {tonesOn && (
+            <div class="chips" role="group" aria-label="Notes à jouer à la main droite">
+              {(['guide', 'A', 'B'] as Shape[]).map((sh) => (
+                <button class="pill" aria-pressed={shape === sh} onClick={() => setShape(sh)}>
+                  {sh === 'guide' ? 'Notes-guides' : 'Forme ' + sh}
+                </button>
+              ))}
+            </div>
+          )}
+          {tonesOn && marks.length > 0 && <Keyboard marks={marks} />}
           <p class="muted small" style="text-align:center">
             {atelier ? 'Touche une mesure pour la modifier : 2-5, triton, qualité de l’accord.' : 'Touche une mesure pour boucler dessus.'}
-            {tonesOn ? ' Sous chaque accord : tierce · septième (main droite). Main gauche : la racine.' : ''}
+            {tonesOn ? (shape === 'guide' ? ' Sous chaque accord : tierce · septième (main droite). Main gauche : la racine.' : ` Sous chaque accord : l’accord sans fondamentale, forme ${shape} (main droite). Main gauche : la racine. Les formes A et B alternent pour bouger le moins possible.`) : ''}
           </p>
         </>
       )}
@@ -298,6 +341,8 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
           )}
         </div>
       )}
+
+      <Docs pid={s.pid} stepId={step.id} />
 
       <div class="chrono">{fmtClock(sec)}</div>
       <div class="row" style="justify-content:center">
@@ -333,8 +378,9 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
       {grid && pick !== null && (
         <BarSheet
           i={pick}
-          bars={edited ?? grid.bars}
+          bars={shownBars}
           orig={grid.bars}
+          voiced={voiced[pick] ?? []}
           onChange={setEdited}
           onLoop={() => setLoop([pick + 1, pick + 1])}
           onClose={() => setPick(null)}

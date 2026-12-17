@@ -17,6 +17,20 @@ describe('normWeek', () => {
     expect(n.exercises[0].steps[0].rhythm).toBe('charleston');
     expect(n.exercises[0].steps[1].rhythm).toBeUndefined();
   });
+  it('garde phrase, tonalité, forme et grille d’étape ; ignore une phrase fausse', () => {
+    const w = JSON.parse(JSON.stringify(SEED_WEEK));
+    const s0 = w.exercises[0].steps[0];
+    s0.key = 'F';
+    s0.voicing = 'B';
+    s0.grid = { name: 'g', bars: ['Dm7', 'G7', 'Cmaj7'], degs: [] };
+    s0.phrase = { clef: 'treble', bars: [{ chord: 'Dm7', notes: 'F4/e A4/e C5/e E5/e D5/q C5/q' }] };
+    w.exercises[0].steps[1].phrase = { bars: [{ notes: 'C4/q' }] };
+    const n = normWeek(w);
+    expect(n.exercises[0].steps[0]).toMatchObject({ key: 'F', voicing: 'B' });
+    expect(n.exercises[0].steps[0].grid?.bars).toHaveLength(3);
+    expect(n.exercises[0].steps[0].phrase?.bars).toHaveLength(1);
+    expect(n.exercises[0].steps[1].phrase).toBeUndefined();
+  });
   it('complète les champs manquants et garde des identifiants d’étape uniques', () => {
     const w = normWeek({ date: '2026-12-15', exercises: [{ title: 'A', steps: [{ label: 'x' }, { label: 'y', id: 'e1-1' }] }, { id: 'e1', steps: [{ label: 'z', id: 'e1-1', bpm: 80 }] }] });
     const ids = w.exercises.flatMap((e) => e.steps.map((s) => s.id));

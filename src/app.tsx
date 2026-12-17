@@ -34,7 +34,7 @@ export function App() {
   const tab = a === 'notes' ? 'notes' : a === 'cours' ? 'cours' : '';
   return (
     <>
-      {a === 'ex' && b ? <Exercise exId={b} /> : a === 'seance' && b && c ? <Seance exId={b} stepId={c} /> : a === 'notes' ? <Notes /> : a === 'cours' ? <Cours /> : <Home />}
+      {a === 'ex' && b ? <Exercise exId={b} /> : a === 'seance' && b && c ? <Seance key={c} exId={b} stepId={c} /> : a === 'notes' ? <Notes /> : a === 'cours' ? <Cours /> : <Home />}
       {a !== 'seance' && <Tabs route={tab} />}
       <Toast />
     </>
