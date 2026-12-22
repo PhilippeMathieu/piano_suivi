@@ -9,6 +9,7 @@ import { audioPut } from '../core/storage';
 import { sendToClaude } from '../core/sync';
 import { BarSheet } from './BarSheet';
 import { Docs } from './Docs';
+import { Pages } from './Pages';
 import { PhrasePanel, flatsFor } from './PhrasePanel';
 import { KEYS_CYCLE, parsePhrase, rootPc, semisBetween, transposeBar } from '../core/transpose';
 import { voiceBars, type Shape } from '../core/theory';
@@ -232,6 +233,7 @@ export function Seance({ exId, stepId }: { exId: string; stepId: string }) {
       {step.text.map((t) => (
         <p class="muted">{t}</p>
       ))}
+      {step.pages && <Pages pid={s.pid} paths={step.pages} />}
       {phrase && <PhrasePanel phrase={phrase} refKey={refKey} semis={semis} onSemis={setSemis} bpm={bpm} />}
       {!phrase && step.key && (
         <div class="chips" role="group" aria-label="Tonalité">

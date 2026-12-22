@@ -41,6 +41,8 @@ export function normWeek(o: unknown): Week {
         const ph = rec(y.phrase);
         step.phrase = { clef: str(ph.clef, 'treble'), bars: (ph.bars as unknown[]).map((b) => ({ chord: str(rec(b).chord), notes: str(rec(b).notes) })) };
       }
+      const pages = strs(y.pages).filter((p) => /^partitions\/[\w-]+(\/[\w-]+)*\.(png|jpg)$/.test(p));
+      if (pages.length) step.pages = pages;
       return step;
     });
     if (steps.length === 0) throw new Error('étapes');

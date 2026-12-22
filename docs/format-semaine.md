@@ -25,3 +25,4 @@ Règles : pas de tableau dans un tableau ; identifiants d'étapes uniques dans l
 - `grid` : grille propre à l'étape `{ name, bars[], degs[] }` (au moins 3 mesures). Sinon : celle de la semaine, si l'exercice a `grid: true`.
 - `voicing` : `guide`, `A` ou `B`. Active « Notes à jouer » avec cette forme (clavier, notes sous les accords).
 - `phrase` : `{ clef: "treble"|"bass", bars: [{ chord: "Dm7", notes: "F4/e A4/e C5/e E5/e D5/q C5/q" }] }`. Notes : lettre, `♭` ou `♯`, octave (Do central = C4), `/` puis la durée (`w` ronde, `h` blanche, `q` noire, `e` croche) ; silence : `r/q`. Chaque mesure doit faire exactement 4 temps, sinon la phrase est ignorée. Au plus 16 mesures.
+- `pages` : images de partition fournies par l'utilisateur, chemins relatifs au profil dans le dépôt **privé** (`partitions/<nom>/f01.png`). Ne jamais les mettre dans le dépôt public.

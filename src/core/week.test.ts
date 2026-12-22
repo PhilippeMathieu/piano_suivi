@@ -31,6 +31,11 @@ describe('normWeek', () => {
     expect(n.exercises[0].steps[0].phrase?.bars).toHaveLength(1);
     expect(n.exercises[0].steps[1].phrase).toBeUndefined();
   });
+  it('garde les chemins de partitions valides seulement', () => {
+    const w = JSON.parse(JSON.stringify(SEED_WEEK));
+    w.exercises[0].steps[0].pages = ['partitions/a/f01.png', '../secret.png', 'etat.json', 'partitions/../x.png'];
+    expect(normWeek(w).exercises[0].steps[0].pages).toEqual(['partitions/a/f01.png']);
+  });
   it('complète les champs manquants et garde des identifiants d’étape uniques', () => {
     const w = normWeek({ date: '2026-12-15', exercises: [{ title: 'A', steps: [{ label: 'x' }, { label: 'y', id: 'e1-1' }] }, { id: 'e1', steps: [{ label: 'z', id: 'e1-1', bpm: 80 }] }] });
     const ids = w.exercises.flatMap((e) => e.steps.map((s) => s.id));

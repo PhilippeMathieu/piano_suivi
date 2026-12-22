@@ -55,6 +55,13 @@ const explain = (s: number): string =>
 
 export type DirItem = { name: string; type: string; path: string; size: number };
 
+/** Fichier binaire (image), tel quel. */
+export async function getBlob(c: GhConfig, path: string): Promise<Blob> {
+  const r = await call(c, url(c, path), {}, 'application/vnd.github.raw+json');
+  if (!r.ok) throw new GhError(r.status, explain(r.status));
+  return r.blob();
+}
+
 /** Liste un dossier. Un dossier absent donne une liste vide. */
 export async function listDir(c: GhConfig, path: string): Promise<DirItem[]> {
   const r = await call(c, url(c, path));
