@@ -6,6 +6,7 @@ import { Exercise } from './screens/Exercise';
 import { Seance } from './screens/Seance';
 import { Notes } from './screens/Notes';
 import { Cours } from './screens/Cours';
+import { Quiz } from './screens/Quiz';
 import { Tabs, Toast, toast, useRoute } from './ui/kit';
 
 export function App() {
@@ -31,10 +32,10 @@ export function App() {
     return () => document.removeEventListener('visibilitychange', onVis);
   }, []);
   const [a, b, c] = r;
-  const tab = a === 'notes' ? 'notes' : a === 'cours' ? 'cours' : '';
+  const tab = a === 'notes' ? 'notes' : a === 'cours' ? 'cours' : a === 'quiz' ? 'quiz' : '';
   return (
     <>
-      {a === 'ex' && b ? <Exercise exId={b} /> : a === 'seance' && b && c ? <Seance key={c} exId={b} stepId={c} /> : a === 'notes' ? <Notes /> : a === 'cours' ? <Cours /> : <Home />}
+      {a === 'ex' && b ? <Exercise exId={b} /> : a === 'seance' && b && c ? <Seance key={c} exId={b} stepId={c} /> : a === 'notes' ? <Notes /> : a === 'cours' ? <Cours /> : a === 'quiz' ? <Quiz /> : <Home />}
       {a !== 'seance' && <Tabs route={tab} />}
       <Toast />
     </>

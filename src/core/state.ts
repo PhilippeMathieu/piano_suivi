@@ -1,3 +1,4 @@
+import { mergeResults, type Result } from './quiz';
 import { useEffect, useState } from 'preact/hooks';
 import { audioDel, audioForget, lsGet, lsSet } from './storage';
 import { emptyProgress } from './progress';
@@ -12,6 +13,7 @@ export type App = {
   notes: VoiceNote[];
   sent: Record<string, 1>;
   conseils: Conseil[];
+  quiz: Result[];
   cseen: string;
   cfg: GhConfig | null;
   busy: boolean;
@@ -26,7 +28,7 @@ export const DEFAULT_PROFILES: Profile[] = [
 const ACTIVE = ['p1'];
 const visible = (ps: Profile[]): Profile[] => ps.filter((p) => ACTIVE.includes(p.id));
 
-let S: App = { profiles: DEFAULT_PROFILES, pid: 'p1', weeks: {}, wid: '', progress: {}, notes: [], sent: {}, conseils: [], cseen: '', cfg: null, busy: false, msg: '' };
+let S: App = { profiles: DEFAULT_PROFILES, pid: 'p1', weeks: {}, wid: '', progress: {}, notes: [], sent: {}, conseils: [], cseen: '', quiz: [], cfg: null, busy: false, msg: '' };
 const subs = new Set<() => void>();
 const emit = (): void => subs.forEach((f) => f());
 
@@ -65,7 +67,8 @@ function loadProfile(pid: string): Partial<App> {
     notes: lsGet<VoiceNote[]>('n:' + pid, []),
     sent: lsGet<Record<string, 1>>('sent:' + pid, {}),
     conseils: lsGet<Conseil[]>('c:' + pid, []),
-    cseen: lsGet<string>('cs:' + pid, '')
+    cseen: lsGet<string>('cs:' + pid, ''),
+    quiz: lsGet<Result[]>('qz:' + pid, [])
   };
 }
 
@@ -178,6 +181,18 @@ export function applyMerged(pid: string, progress: Record<string, Progress>, not
   lsSet('pr:' + pid, progress);
   lsSet('n:' + pid, notes);
   emit();
+}
+
+export function addResult(r: Result): void {
+  const quiz = mergeResults([r], S.quiz);
+  lsSet('qz:' + S.pid, quiz);
+  set({ quiz });
+  onPersist();
+}
+export function applyQuiz(pid: string, quiz: Result[]): void {
+  if (pid !== S.pid) return;
+  lsSet('qz:' + pid, quiz);
+  set({ quiz });
 }
 
 export function setConseils(list: Conseil[]): void {

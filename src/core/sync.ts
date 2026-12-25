@@ -2,8 +2,9 @@
 import { audioGet } from './storage';
 import { CHUNK, GhError, getFile, b64Of, b64OfText, dataPath, getText, listDir, partName, putFile, safeName } from './github';
 import { extOf } from './recorder';
-import { applyMerged, curProfile, setOnPersist, curProgress, curWeek, get, markSent, putWeek, selectWeek, setConseils, status } from './state';
+import { applyMerged, applyQuiz, curProfile, setOnPersist, curProgress, curWeek, get, markSent, putWeek, selectWeek, setConseils, status } from './state';
 import { normWeek } from './week';
+import { mergeResults, type Result } from './quiz';
 import { mergeNotes, mergeProgressMap } from './progress';
 import type { Conseil, GhConfig, Progress, VoiceNote } from './types';
 
@@ -79,9 +80,11 @@ export async function syncState(): Promise<void> {
       const remote = await getFile(c, path);
       let rp: Record<string, Progress> = {};
       let rn: VoiceNote[] = [];
+      let rq: Result[] = [];
       if (remote) {
         try {
-          const j = JSON.parse(remote.text) as { progress?: Record<string, Progress>; notes?: VoiceNote[] };
+          const j = JSON.parse(remote.text) as { progress?: Record<string, Progress>; notes?: VoiceNote[]; quiz?: Result[] };
+          rq = j.quiz ?? [];
           rp = j.progress ?? {};
           rn = j.notes ?? [];
         } catch {
@@ -92,9 +95,11 @@ export async function syncState(): Promise<void> {
       if (s.pid !== s0.pid) return;
       const progress = mergeProgressMap(s.progress, rp);
       const notes = mergeNotes(s.notes, rn);
+      const quiz = mergeResults(s.quiz, rq);
+      if (quiz.length !== s.quiz.length) applyQuiz(s.pid, quiz);
       if (JSON.stringify(progress) !== JSON.stringify(s.progress) || JSON.stringify(notes) !== JSON.stringify(s.notes)) applyMerged(s.pid, progress, notes);
-      const body = JSON.stringify({ progress, notes, updatedAt: new Date().toISOString() }, null, 1);
-      if (remote && JSON.stringify({ progress: rp, notes: rn }) === JSON.stringify({ progress, notes })) return;
+      const body = JSON.stringify({ progress, notes, quiz, updatedAt: new Date().toISOString() }, null, 1);
+      if (remote && JSON.stringify({ progress: rp, notes: rn, quiz: rq }) === JSON.stringify({ progress, notes, quiz })) return;
       try {
         await putFile(c, path, b64OfText(body), 'Progression synchronisée', remote?.sha);
         return;
@@ -183,7 +188,7 @@ export async function sendToClaude(): Promise<number> {
     await putFile(c, `${folder}/${safeName(f.id)}.${extOf(blob.type)}`, await b64Of(blob), `Enregistrement ${f.id}`);
     sentIds.push(f.audio);
   }
-  const payload = { profile: { id: p.id, name: p.name, level: p.level }, week: w.id, progress: pr, notes, sentAt: new Date().toISOString() };
+  const payload = { profile: { id: p.id, name: p.name, level: p.level }, week: w.id, progress: pr, notes, quiz: s.quiz.slice(0, 50), sentAt: new Date().toISOString() };
   await putFile(c, `${folder}/progress.json`, b64OfText(JSON.stringify(payload, null, 1)), `Travail de la semaine ${w.id} (${p.name})`);
   markSent(sentIds);
   return sentIds.length;

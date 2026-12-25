@@ -238,3 +238,15 @@ ul.plain { margin: 0; padding-left: 20px; display: flex; flex-direction: column;
 /* Partitions fournies */
 .partimg { overflow: auto; background: #fff; border-radius: 16px; padding: 6px; flex: none; }
 .partimg img { display: block; max-width: none; }
+
+/* Quiz */
+.answers { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.ans { min-height: 56px; border-radius: 16px; border: 0; background: var(--card); color: var(--fg); font-family: var(--ui); font-size: 20px; font-weight: 800; }
+.ans[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
+.ans:disabled { opacity: 0.4; }
+.answers.four .ans { font-size: 15px; }
+.gbar.good { box-shadow: inset 0 0 0 2px #12b886; }
+.gbar.bad { box-shadow: inset 0 0 0 2px #ff6a4d; }
+.qfb { min-height: 1.4em; margin: 0; text-align: center; font-family: var(--ui); font-weight: 700; }
+.qfb.ok { color: #0a8f68; }
+.qfb.ko { color: #d8432a; }

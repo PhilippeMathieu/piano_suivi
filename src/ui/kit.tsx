@@ -47,11 +47,13 @@ export function Toast() {
 const ICONS: Record<string, string> = {
   '': 'M3 6h18v12H3zM8 6v12M13 6v12M18 6v12',
   notes: 'M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5 11a7 7 0 0 0 14 0M12 18v3',
-  cours: 'M12 4v12M7 9l5-5 5 5M5 20h14'
+  cours: 'M12 4v12M7 9l5-5 5 5M5 20h14',
+  quiz: 'M9 9a3 3 0 1 1 4.5 2.6c-1 .6-1.5 1.2-1.5 2.4M12 18h.01M4 4h16v16H4z'
 };
 export function Tabs({ route }: { route: string }) {
   const items: [string, string][] = [
     ['', 'Semaine'],
+    ['quiz', 'Quiz'],
     ['notes', 'Notes'],
     ['cours', 'Cours']
   ];
